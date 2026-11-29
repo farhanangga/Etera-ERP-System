@@ -22,8 +22,8 @@ export type Permission =
   | "hr:payroll" // melihat gaji dan tab Payroll
   | "reports:view"
   | "team:manage"
+  | "team:roles" // hanya Owner: atur izin tiap peran dan kelola akun Owner
   | "settings:view"
-  | "settings:company" // ubah data perusahaan (nama, pajak, prefix invoice)
   // widget dashboard
   | "kpi:business"
   | "kpi:staff"
