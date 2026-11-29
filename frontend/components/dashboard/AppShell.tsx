@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { clearSession, readSession } from "@/lib/session";
+import { SESSION_KEY, clearSession, readSession, saveSession } from "@/lib/session";
 import { AppContext } from "./app-context";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -34,6 +34,16 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
 
   const can = (perm: Permission) => config.permissions[role].includes(perm);
 
+  function updateUser(patch: Partial<SessionUser>) {
+    if (!user) return;
+    const next = { ...user, ...patch };
+    setUser(next);
+    try {
+      // simpan di tempat yang sama dengan sesi saat ini (ingat saya = localStorage)
+      saveSession(next, window.localStorage.getItem(SESSION_KEY) !== null);
+    } catch {}
+  }
+
   function signOut() {
     clearSession();
     router.push(config.settings.signInHref);
@@ -50,8 +60,8 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
   const roles = (Object.keys(config.roleInfo) as Role[]).map((value) => ({ value, label: config.roleInfo[value].label }));
 
   return (
-    <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can }}>
-      <div className="min-h-[100svh] bg-white text-[#1f1218]">
+    <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can, updateUser }}>
+      <div className="app-shell min-h-[100svh] bg-white text-[#1f1218]">
         <Sidebar
           menu={config.menu}
           adminMenu={config.adminMenu}
@@ -73,12 +83,15 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
           />
 
           <Topbar
+            user={user}
             role={role}
+            roleLabel={config.roleInfo[role].label}
             roles={roles}
             allowRoleSwitch={config.settings.allowRoleSwitch}
             notifications={config.notifications}
             onRoleChange={setRole}
             onMenu={() => setMobileOpen(true)}
+            onSignOut={signOut}
           />
 
           <main className="relative px-4 pb-12 pt-6 sm:px-6 lg:px-8">{children}</main>

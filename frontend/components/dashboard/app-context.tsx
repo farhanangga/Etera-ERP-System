@@ -8,6 +8,8 @@ export type AppContextValue = {
   user: SessionUser;
   roleInfo: ShellConfig["roleInfo"];
   can: (perm: Permission) => boolean;
+  /** ubah data sesi (mis. nama) dan simpan, supaya sidebar dan topbar ikut berubah */
+  updateUser: (patch: Partial<SessionUser>) => void;
 };
 
 export const AppContext = createContext<AppContextValue | null>(null);

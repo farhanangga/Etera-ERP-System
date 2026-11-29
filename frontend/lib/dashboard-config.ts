@@ -55,6 +55,11 @@ export const config: ShellConfig = {
   },
 
   // ready: false = tampil "Soon" dan belum bisa diklik. Ubah ke true setelah halamannya dibuat.
+  // Pembagian halaman:
+  // - Profile (/dashboard/profile, dibuka dari kartu nama di sidebar, tanpa izin khusus):
+  //   pengaturan milik pengguna sendiri, yaitu data diri, kata sandi, bahasa, zona waktu, dan notifikasi.
+  // - Settings (menu di bawah): hanya pengaturan workspace (perusahaan, tagihan, integrasi),
+  //   jangan memuat pengaturan profil pengguna.
   menu: [
     { label: "Dashboard", href: "/dashboard/main", icon: "dashboard", perm: "dashboard:view", ready: true },
     { label: "Inventory", href: "/dashboard/inventory", icon: "inventory", perm: "inventory:view", ready: true },
