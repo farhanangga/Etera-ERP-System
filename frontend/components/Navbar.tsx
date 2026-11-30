@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { brand, navLinks } from "@/lib/content";
+import { navLinks } from "@/lib/content";
 import { Icon } from "@/components/ui/Icon";
+import Logo from "@/components/ui/Logo";
 import Reveal from "@/components/ui/Reveal";
 
 const linkCls =
@@ -15,8 +16,8 @@ export default function Navbar() {
   return (
     <Reveal variant="down" delay={100}>
       <nav aria-label="Main" className="relative flex items-center justify-between">
-        <Link href="#home" className="text-base font-black tracking-wide transition-transform duration-300 hover:scale-105">
-          {brand.name}
+        <Link href="#home" aria-label="ETERA" className="inline-flex transition-transform duration-300 hover:scale-105">
+          <Logo iconClassName="h-8 w-8" textClassName="text-base font-black tracking-wide" />
         </Link>
 
         <ul className="hidden items-center gap-7 md:flex">

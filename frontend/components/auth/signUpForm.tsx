@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import Logo from "@/components/ui/Logo";
 import Reveal from "@/components/ui/Reveal";
 import { saveSession } from "@/lib/session";
 
@@ -182,8 +183,8 @@ export default function SignUpForm({
         <div className="relative z-10 flex flex-1 flex-col">
           <Reveal variant="down" delay={100}>
             <div className="flex items-center justify-between">
-              <Link href="/" className="text-base font-black tracking-wide transition-transform duration-300 hover:scale-105">
-                ETERA
+              <Link href="/" aria-label="ETERA" className="inline-flex transition-transform duration-300 hover:scale-105">
+                <Logo iconClassName="h-8 w-8" textClassName="text-base font-black tracking-wide" />
               </Link>
               <Link href="/" className="group inline-flex items-center gap-1.5 text-[13px] font-semibold">
                 <Icon name="arrow" className="h-4 w-4 rotate-180 transition-transform duration-300 group-hover:-translate-x-1" />

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { brand, footerLinks } from "@/lib/content";
+import Logo from "@/components/ui/Logo";
 import { Container } from "@/components/ui/Section";
 
 const link =
@@ -11,7 +12,7 @@ export default function Footer() {
       <Container>
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <p className="text-2xl font-black tracking-wide">{brand.name}</p>
+            <Logo iconClassName="h-10 w-10" textClassName="text-2xl font-black tracking-wide" />
             <p className="mt-3 max-w-xs text-sm text-[#e3cdd4]">Unified ERP for growing companies.</p>
             <a href={`mailto:${brand.email}`} className="mt-4 inline-block text-sm font-semibold text-[#ff9d66] hover:underline">
               {brand.email}
