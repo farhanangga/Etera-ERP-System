@@ -7,7 +7,8 @@ import Pricing from "@/components/sections/Pricing";
 import Faq from "@/components/sections/Faq";
 import Cta from "@/components/sections/Cta";
 import Footer from "@/components/sections/Footer";
-import { AboutSkeleton, HeroSkeleton } from "@/components/sections/Skeletons";
+import PricingFaq from "@/components/sections/pricingFaq";
+
 
 export const metadata: Metadata = {
   title: "ETERA – Manage your company more easily",
@@ -19,16 +20,12 @@ export default function LandingPage() {
   return (
     <div className="overflow-x-clip bg-white font-sans text-[#1f1218]">
       <main>
-        <Suspense fallback={<HeroSkeleton />}>
+        <Suspense fallback={<div>Loading hero...</div>}>
           <Hero />
-        </Suspense>
-        <Suspense fallback={<AboutSkeleton />}>
           <About />
         </Suspense>
         <Steps />
-        <Pricing />
-        <Faq />
-        <Cta />
+        <PricingFaq />
       </main>
       <Footer />
     </div>

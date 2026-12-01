@@ -1,9 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import heroImg from "@/public/assets/hero.png";
-import { hero } from "@/lib/content";
 import Navbar from "@/components/Navbar";
-import Button from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Reveal from "@/components/ui/Reveal";
 
@@ -48,8 +46,9 @@ async function getHero(): Promise<HeroData> {
   return result.data;
 }
 
-// Elemen tambahan hanya tampil saat kolom kanan cukup lebar (tablet, dan layar >= 1280px)
-const extras = "hidden md:block lg:hidden xl:block";
+/* ===== Data statis ===== */
+const cta = { label: "Start Now", href: "/auth/signUp" };
+
 const card =
   "bg-white shadow-[0_18px_40px_-18px_rgba(31,18,24,.35)] ring-1 ring-[#1f1218]/5 transition-transform duration-300 hover:scale-105";
 
@@ -57,14 +56,46 @@ const bars = [38, 55, 44, 70, 62, 86, 100];
 
 // Contoh angka — ganti dengan data asli perusahaan Anda
 const stats = [
-  { value: "1,200+", label: "companies using ETERA" },
-  { value: "2.5M+", label: "transactions processed" },
-  { value: "99.5%", label: "uptime" },
+  { value: "1,200+", label: "Companies" },
+  { value: "25K+", label: "Users" },
+  { value: "12", label: "Countries" },
 ];
 
-const perks = ["Free plan available", "Role-based access", "Works on any device"];
+/* ===== Style tombol (semua ukuran seragam) ===== */
+const btnBase =
+  "group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-all duration-300 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f1218] sm:h-14 sm:w-auto sm:min-w-[11rem] sm:px-8 sm:text-base";
 
-/** Kartu kecil melayang di dekat ilustrasi */
+// Coklat -> hover putih
+const btnBrown = `${btnBase} bg-[#1f1218] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-white hover:text-[#1f1218] hover:shadow-[0_16px_30px_-12px_rgba(31,18,24,.45)]`;
+
+// Putih -> hover coklat
+const btnWhite = `${btnBase} bg-white text-[#1f1218] shadow-[0_10px_24px_-10px_rgba(31,18,24,.35)] hover:bg-[#1f1218] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.65)]`;
+
+// Sign Up (oranye) -> hover coklat
+const btnOrange = `${btnBase} bg-[#ff9d66] text-[#1f1218] shadow-[0_10px_24px_-10px_rgba(255,157,102,.9)] hover:bg-[#1f1218] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.6)]`;
+
+// Sign In (coklat gelap) -> hover oranye
+const btnDark = `${btnBase} bg-[#1f1218] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-[#ff9d66] hover:text-[#1f1218] hover:shadow-[0_16px_30px_-10px_rgba(255,157,102,.9)]`;
+
+function Arrow() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1"
+    >
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+/** Kartu kecil melayang di dekat ilustrasi (tampil di semua ukuran layar) */
 function Chip({
   icon,
   title,
@@ -79,8 +110,8 @@ function Chip({
   delay: string;
 }) {
   return (
-    <div className={`etera-float absolute z-20 hidden whitespace-nowrap sm:block ${className}`} style={{ animationDelay: delay }}>
-      <div className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-[#1f1218] ${card}`}>
+    <div className={`etera-float absolute z-20 block whitespace-nowrap ${className}`} style={{ animationDelay: delay }}>
+      <div className={`flex origin-center scale-[.78] items-center gap-3 rounded-2xl px-4 py-3 text-[#1f1218] sm:scale-90 md:scale-100 ${card}`}>
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#ff9d66]">
           <Icon name={icon} className="h-5 w-5" />
         </span>
@@ -102,6 +133,39 @@ function Pill({ icon, label, className, delay }: { icon: IconName; label: string
         </span>
         {label}
       </span>
+    </div>
+  );
+}
+
+/** Tiga pill modul, tersusun ke bawah (sama di mobile dan desktop) */
+function Modules() {
+  return (
+    <>
+      <Pill icon="finance" label="Finance" className="" delay="0s" />
+      <Pill icon="hr" label="HR" className="ml-8 mt-3" delay="-1.5s" />
+      <Pill icon="inventory" label="Inventory" className="ml-2 mt-3" delay="-3s" />
+    </>
+  );
+}
+
+/** Kartu mini grafik revenue */
+function RevenueCard({ className = "" }: { className?: string }) {
+  return (
+    <div className={`w-40 rounded-2xl p-3.5 text-[#1f1218] ${card} ${className}`}>
+      <div className="flex items-center justify-between text-[11px] font-semibold text-[#5d4a52]">
+        <span>Revenue</span>
+        <span className="rounded-full bg-[#ff9d66]/25 px-2 py-0.5 text-[10px] font-bold text-[#1f1218]">This week</span>
+      </div>
+      <p className="mt-1.5 text-lg font-black leading-none">Rp 48,2 jt</p>
+      <div className="mt-3 flex h-12 items-end gap-1" aria-hidden>
+        {bars.map((h, i) => (
+          <span
+            key={i}
+            className={`etera-grow flex-1 rounded-sm ${i === bars.length - 1 ? "bg-[#1f1218]" : "bg-[#ff9d66]"}`}
+            style={{ height: `${h}%`, animationDelay: `${1.1 + i * 0.08}s` }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -129,27 +193,32 @@ export default async function Hero() {
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(31,18,24,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(31,18,24,.06)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_85%_80%_at_72%_55%,black,transparent)]"
       />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,157,102,.55)_1.6px,transparent_1.6px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_40%_45%_at_80%_74%,black,transparent)]"
-      />
       {/* pudar ke putih di dasar agar menyatu dengan section berikutnya */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-white to-transparent" />
 
       {/* ===== Panel oranye (kiri) ===== */}
-      <div className="relative z-10 flex flex-col overflow-hidden rounded-br-[32px] bg-[#ff9d66] px-6 pb-8 pt-6 text-[#1f1218] sm:px-10 lg:mb-10 lg:rounded-br-[44px] lg:px-14 lg:pt-7">
-        {/* dekorasi panel */}
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-white/15" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-36 left-[28%] h-80 w-80 rounded-full bg-[#1f1218]/[0.06]" />
+      <div className="relative z-10 flex flex-col overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-5 pb-8 pt-5 text-[#1f1218] sm:rounded-b-[32px] sm:px-10 lg:mb-10 lg:rounded-b-none lg:rounded-br-[44px] lg:px-14 lg:pt-7">
+        {/* dekorasi panel: lingkaran gradasi gelap */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(31,18,24,.16)_1.5px,transparent_1.5px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom_left,black,transparent_55%)]"
+          className="pointer-events-none absolute -right-28 -top-32 h-96 w-96 rounded-full bg-gradient-to-br from-[#1f1218]/45 via-[#1f1218]/15 to-transparent"
         />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-44 left-[22%] h-[26rem] w-[26rem] rounded-full bg-gradient-to-tr from-[#3b1d12]/50 via-[#1f1218]/15 to-transparent"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-24 top-[38%] h-64 w-64 rounded-full bg-gradient-to-br from-[#1f1218]/25 to-transparent"
+        />
+        {/* ring tipis */}
+        <div aria-hidden className="pointer-events-none absolute -right-10 top-[14%] h-56 w-56 rounded-full border border-[#1f1218]/25" />
+        <div aria-hidden className="pointer-events-none absolute -right-24 top-[6%] h-80 w-80 rounded-full border border-[#1f1218]/10" />
 
         <div className="relative z-10 flex flex-1 flex-col">
           <Navbar />
 
-          <div className="my-auto py-8 lg:py-3">
+          <div className="my-auto pt-8 lg:py-3">
             {/* Hover: tiap huruf terangkat dan berubah putih */}
             <h1
               aria-label={heroApi.title.join(" ")}
@@ -176,43 +245,27 @@ export default async function Hero() {
             </h1>
 
             <Reveal delay={650}>
-              <p className="mt-4 max-w-[36rem] text-sm font-semibold leading-relaxed text-white lg:text-[15px]">{heroApi.description}</p>
+              <p className="mt-4 max-w-[36rem] text-sm font-semibold leading-relaxed text-white sm:text-base lg:text-[15px]">{heroApi.description}</p>
             </Reveal>
 
-            {/* CTA */}
-            <Reveal delay={800} className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
-              <Button href={hero.cta.href} variant="mauve" size="lg" arrow>
-                {hero.cta.label}
-              </Button>
-              <Link
-                href="#about"
-                className="inline-flex items-center justify-center gap-2 rounded-full px-8 py-4 text-base font-semibold text-[#1f1218] ring-2 ring-inset ring-[#1f1218] transition-colors duration-200 hover:bg-[#1f1218] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1e7be0]"
-              >
+            {/* CTA: 2 kolom sama lebar di mobile, berdampingan di layar lebih besar */}
+            <Reveal delay={800} className="mt-6 grid max-w-[34rem] grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
+              <Link href={cta.href} className={btnBrown}>
+                {cta.label}
+                <Arrow />
+              </Link>
+              <Link href="#about" className={btnWhite}>
                 See features
               </Link>
             </Reveal>
 
-            {/* poin singkat */}
-            <Reveal delay={900} className="mt-5 lg:[@media(max-height:740px)]:hidden">
-              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold">
-                {perks.map((p) => (
-                  <li key={p} className="flex items-center gap-2">
-                    <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1f1218] text-[#ff9d66]">
-                      <Icon name="check" className="h-3 w-3" />
-                    </span>
-                    {p}
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-
-            {/* angka ringkas */}
-            <Reveal delay={1000} className="mt-5 max-w-[34rem] lg:[@media(max-height:620px)]:hidden">
-              <dl className="grid grid-cols-3 divide-x divide-[#1f1218]/10 rounded-2xl bg-white py-3.5 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5">
+            {/* statistik */}
+            <Reveal delay={1000} className="mt-6 max-w-[36rem] lg:[@media(max-height:620px)]:hidden">
+              <dl className="grid grid-cols-3 divide-x divide-[#1f1218]/10 rounded-2xl bg-white py-4 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5 sm:py-5">
                 {stats.map((s) => (
-                  <div key={s.label} className="px-3 text-center transition-transform duration-300 hover:-translate-y-0.5 sm:px-6">
-                    <dt className="text-xl font-black leading-none sm:text-2xl">{s.value}</dt>
-                    <dd className="mt-1 text-[11px] font-semibold text-[#5d4a52] sm:text-xs">{s.label}</dd>
+                  <div key={s.label} className="px-2 text-center transition-transform duration-300 hover:-translate-y-0.5 sm:px-5">
+                    <dt className="text-2xl font-black leading-none tracking-tight sm:text-3xl">{s.value}</dt>
+                    <dd className="mt-1.5 text-xs font-semibold text-[#5d4a52]">{s.label}</dd>
                   </div>
                 ))}
               </dl>
@@ -222,7 +275,7 @@ export default async function Hero() {
       </div>
 
       {/* ===== Kolom kanan (tanpa latar sendiri, memakai latar bersama) ===== */}
-      <div className="relative flex flex-col items-center px-6 pt-6 lg:px-10 lg:pt-7">
+      <div className="relative flex flex-col items-center px-5 pb-12 pt-7 sm:px-10 lg:px-10 lg:pb-0 lg:pt-7">
         {/* blur hangat */}
         <div aria-hidden className="etera-drift pointer-events-none absolute -right-24 top-[22%] h-72 w-72 rounded-full bg-[#ff9d66]/30 blur-3xl" />
         {/* busur sudut kanan-atas */}
@@ -237,57 +290,42 @@ export default async function Hero() {
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[66%] flex h-0 items-center justify-center">
           <div className="h-[min(660px,92vh)] w-[min(660px,92vh)] shrink-0 rounded-full border border-[#ff9d66]/25" />
         </div>
-        {/* bentuk kecil */}
-        <span aria-hidden className="etera-float pointer-events-none absolute bottom-[12%] left-[7%] h-14 w-14 rotate-12 rounded-2xl border-2 border-[#ff9d66]/70" />
-        <span aria-hidden className="etera-float pointer-events-none absolute right-[8%] top-[58%] h-5 w-5 rotate-12 rounded-md bg-[#1f1218]" style={{ animationDelay: "-2s" }} />
-        <span aria-hidden className="etera-float pointer-events-none absolute left-[12%] top-[17%] h-3 w-3 rounded-full bg-[#ff9d66]" style={{ animationDelay: "-4s" }} />
-        <span aria-hidden className="pointer-events-none absolute left-[46%] top-[17%] text-xl font-black leading-none text-[#ff9d66]">+</span>
-        <span aria-hidden className="pointer-events-none absolute bottom-[34%] right-[6%] text-xl font-black leading-none text-[#1f1218]/40">+</span>
-        <span aria-hidden className="pointer-events-none absolute bottom-[26%] left-[5%] text-lg font-black leading-none text-[#1f1218]/30">+</span>
 
-        {/* ===== Konten ===== */}
-        <Reveal variant="down" delay={300} className="relative z-10 flex flex-wrap justify-center gap-3 sm:gap-4">
-          <Button href="/auth/signUp" variant="orange" className="min-w-[8.5rem]">
+        {/* ===== Tombol auth: 2 kolom sama lebar di mobile ===== */}
+        <Reveal variant="down" delay={300} className="relative z-10 grid w-full max-w-[34rem] grid-cols-2 gap-3 sm:flex sm:w-auto sm:max-w-none sm:justify-center sm:gap-4">
+          <Link href="/auth/signUp" className={btnOrange}>
             Sign Up
-          </Button>
-          <Button href="/auth/signIn" variant="dark" className="min-w-[8.5rem]">
+          </Link>
+          <Link href="/auth/signIn" className={btnDark}>
             Sign In
-          </Button>
+          </Link>
         </Reveal>
 
-        {/* modul (kiri) */}
-        <div className={`absolute left-5 top-[19%] z-10 ${extras}`}>
-          <Pill icon="finance" label="Finance" className="" delay="0s" />
-          <Pill icon="hr" label="HR" className="ml-8 mt-3" delay="-1.5s" />
-          <Pill icon="inventory" label="Inventory" className="ml-2 mt-3" delay="-3s" />
+        {/* ===== Tablet dan layar >= 1280px: melayang di kiri dan kanan ===== */}
+        <div className="absolute left-5 top-[19%] z-10 hidden md:block lg:hidden xl:block">
+          <Modules />
+        </div>
+        <div className="etera-float absolute right-5 top-[17%] z-10 hidden md:block lg:hidden xl:block" style={{ animationDelay: "-2s" }}>
+          <RevenueCard />
         </div>
 
-        {/* mini grafik (kanan) */}
-        <div className={`etera-float absolute right-5 top-[17%] z-10 ${extras}`} style={{ animationDelay: "-2s" }}>
-          <div className={`w-40 rounded-2xl p-3.5 text-[#1f1218] ${card}`}>
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5d4a52]">
-              <span>Revenue</span>
-              <span className="rounded-full bg-[#ff9d66]/25 px-2 py-0.5 text-[10px] font-bold text-[#1f1218]">This week</span>
-            </div>
-            <p className="mt-1.5 text-lg font-black leading-none">Rp 48,2 jt</p>
-            <div className="mt-3 flex h-12 items-end gap-1" aria-hidden>
-              {bars.map((h, i) => (
-                <span
-                  key={i}
-                  className={`etera-grow flex-1 rounded-sm ${i === bars.length - 1 ? "bg-[#1f1218]" : "bg-[#ff9d66]"}`}
-                  style={{ height: `${h}%`, animationDelay: `${1.1 + i * 0.08}s` }}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <Reveal variant="rise" duration={1100} delay={450} className="group relative z-10 mt-12 w-[min(80%,480px)] lg:mt-auto lg:w-[min(86%,560px,56vh)]">
+        <Reveal variant="rise" duration={1100} delay={450} className="group relative z-10 mt-20 w-[min(86%,440px)] sm:mt-24 sm:w-[min(72%,480px)] md:mt-14 lg:mt-auto lg:w-[min(86%,560px,56vh)]">
           {/* Div coklat (arch) di belakang hero.png */}
           <div
             aria-hidden
-            className="absolute bottom-0 left-1/2 h-[58%] w-[112%] -translate-x-1/2 origin-bottom rounded-t-[44px] bg-[#1f1218] transition-transform duration-700 ease-out group-hover:scale-y-105"
+            className="absolute bottom-0 left-1/2 h-[58%] w-[108%] -translate-x-1/2 origin-bottom rounded-[36px] bg-[#1f1218] transition-transform duration-700 ease-out group-hover:scale-y-105 sm:w-[112%] sm:rounded-[44px]"
           />
+
+          {/* Mobile: modul dan Revenue di belakang hero.png (z-[1] < gambar z-10) */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-12 z-[1] md:hidden">
+            <div className="absolute -left-4 top-0">
+              <Modules />
+            </div>
+            <div className="etera-float absolute -right-4 top-3" style={{ animationDelay: "-2s" }}>
+              <RevenueCard className="origin-top-right scale-[.72]" />
+            </div>
+          </div>
+
           <Image
             src={heroImg}
             alt="Business owner using a tablet to manage the company with ETERA"
@@ -296,8 +334,8 @@ export default async function Hero() {
             className="relative z-10 h-auto w-full origin-bottom transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           />
 
-          <Chip icon="finance" title="Invoice paid" sub="Rp 12.500.000" className="-left-8 top-[34%] lg:-left-12" delay="0s" />
-          <Chip icon="inventory" title="Stock synced" sub="All warehouses" className="-right-6 bottom-[20%] lg:-right-10" delay="-3s" />
+          <Chip icon="finance" title="Invoice paid" sub="Rp 12.500.000" className="-left-5 top-[42%] sm:-left-8 sm:top-[34%] lg:-left-12" delay="0s" />
+          <Chip icon="inventory" title="Stock synced" sub="All warehouses" className="-right-5 bottom-[12%] sm:-right-6 sm:bottom-[20%] lg:-right-10" delay="-3s" />
         </Reveal>
       </div>
     </header>
