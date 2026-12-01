@@ -10,6 +10,8 @@ export type AppContextValue = {
   can: (perm: Permission) => boolean;
   /** ubah data sesi (mis. nama) dan simpan, supaya sidebar dan topbar ikut berubah */
   updateUser: (patch: Partial<SessionUser>) => void;
+  /** hapus sesi dan kembali ke halaman Sign In (tombolnya ada di Settings) */
+  signOut: () => void;
 };
 
 export const AppContext = createContext<AppContextValue | null>(null);

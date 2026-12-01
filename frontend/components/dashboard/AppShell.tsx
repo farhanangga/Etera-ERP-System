@@ -60,7 +60,7 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
   const roles = (Object.keys(config.roleInfo) as Role[]).map((value) => ({ value, label: config.roleInfo[value].label }));
 
   return (
-    <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can, updateUser }}>
+    <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can, updateUser, signOut }}>
       <div className="app-shell min-h-[100svh] bg-white text-[#1f1218]">
         <Sidebar
           menu={config.menu}
@@ -72,7 +72,6 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
           open={mobileOpen}
           onToggle={() => setCollapsed(!collapsed)}
           onClose={() => setMobileOpen(false)}
-          onSignOut={signOut}
         />
 
         <div className={`relative transition-[padding] duration-300 ${collapsed ? "lg:pl-[84px]" : "lg:pl-64"}`}>

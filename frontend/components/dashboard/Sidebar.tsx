@@ -16,7 +16,6 @@ type Props = {
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
-  onSignOut: () => void;
 };
 
 function initials(name: string) {
@@ -80,7 +79,7 @@ function NavItem({
   );
 }
 
-export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collapsed, open, onToggle, onClose, onSignOut }: Props) {
+export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collapsed, open, onToggle, onClose }: Props) {
   const pathname = usePathname();
   const main = menu.filter((m) => can(m.perm));
   const admin = adminMenu.filter((m) => can(m.perm));
@@ -141,7 +140,7 @@ export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collaps
           <p className={`px-3 pb-2 pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/40 ${hide}`}>Main</p>
           <ul className="grid gap-1">
             {main.map((item) => (
-              <NavItem key={item.href} item={item} active={pathname === item.href} collapsed={collapsed} onClick={onClose} />
+              <NavItem key={item.href} item={item} active={pathname === item.href || pathname.startsWith(`${item.href}/`)} collapsed={collapsed} onClick={onClose} />
             ))}
           </ul>
 
@@ -150,7 +149,7 @@ export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collaps
               <p className={`px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-white/40 ${hide}`}>Manage</p>
               <ul className="grid gap-1">
                 {admin.map((item) => (
-                  <NavItem key={item.href} item={item} active={pathname === item.href} collapsed={collapsed} onClick={onClose} />
+                  <NavItem key={item.href} item={item} active={pathname === item.href || pathname.startsWith(`${item.href}/`)} collapsed={collapsed} onClick={onClose} />
                 ))}
               </ul>
             </>
@@ -177,17 +176,6 @@ export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collaps
             </span>
             <Icon name="chevron" className={`h-4 w-4 shrink-0 -rotate-90 text-white/40 transition-colors duration-200 group-hover:text-[#ff9d66] ${hide}`} />
           </Link>
-          <button
-            type="button"
-            onClick={onSignOut}
-            title="Sign out"
-            className={`mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-white/80 transition-colors duration-200 hover:bg-white/10 hover:text-white ${
-              collapsed ? "lg:justify-center lg:px-0" : ""
-            }`}
-          >
-            <Icon name="logout" className="h-5 w-5 shrink-0" />
-            <span className={hide}>Sign out</span>
-          </button>
         </div>
       </aside>
     </>

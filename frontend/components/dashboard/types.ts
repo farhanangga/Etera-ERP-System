@@ -24,6 +24,7 @@ export type Permission =
   | "team:manage"
   | "team:roles" // hanya Owner: atur izin tiap peran dan kelola akun Owner
   | "settings:view"
+  | "settings:company" // ubah data perusahaan (Owner, Admin)
   // widget dashboard
   | "kpi:business"
   | "kpi:staff"
