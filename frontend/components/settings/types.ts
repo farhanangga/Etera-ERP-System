@@ -61,16 +61,24 @@ export type ActivityData = {
 };
 
 /* ---------- tema warna (statis dulu) ---------- */
-export type ThemeColor = {
-  id: "primary" | "accent" | "background";
-  label: string;
-  hint: string;
-  value: string; // hex
+export type ThemePalette = {
+  primary: string; // sidebar, tombol, judul
+  accent: string; // sorotan, menu aktif, hover
+  background: string; // latar halaman
+};
+
+/** Satu kelompok warna siap pakai. Pengguna hanya memilih, tidak mengubah warnanya. */
+export type ThemePreset = {
+  id: string;
+  name: string;
+  description: string;
+  colors: ThemePalette;
 };
 
 export type ThemeData = {
-  colors: ThemeColor[];
-  darkMode: boolean;
+  light: ThemePreset[];
+  dark: ThemePreset[];
+  selected: { light: string; dark: string; darkMode: boolean };
 };
 
 /* ---------- informasi website ---------- */
