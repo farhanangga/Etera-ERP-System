@@ -299,7 +299,7 @@ export default function SignInForm({
             </form>
           </Reveal>
 
-          {showDemoHint && accounts.length > 0 && (
+          {/* {showDemoHint && accounts.length > 0 && (
             <Reveal delay={300}>
               <div className="mt-6 rounded-2xl border border-dashed border-[#ff9d66] bg-[#ff9d66]/10 p-4 text-[13px]">
                 <p className="font-bold">
@@ -326,7 +326,7 @@ export default function SignInForm({
                 </ul>
               </div>
             </Reveal>
-          )}
+          )} */}
 
           <Reveal delay={400}>
             <p className="mt-7 text-center text-sm text-[#5d4a52]">
