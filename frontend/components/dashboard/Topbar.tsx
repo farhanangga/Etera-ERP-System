@@ -2,18 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import type { Role } from "./types";
 
 type Props = {
-  role: Role;
-  roles: { value: Role; label: string }[];
-  allowRoleSwitch: boolean;
   notifications: { text: string; time: string }[];
-  onRoleChange: (r: Role) => void;
   onMenu: () => void;
 };
 
-export default function Topbar({ role, roles, allowRoleSwitch, notifications, onRoleChange, onMenu }: Props) {
+export default function Topbar({ notifications, onMenu }: Props) {
   const [notifOpen, setNotifOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -36,27 +31,6 @@ export default function Topbar({ role, roles, allowRoleSwitch, notifications, on
       </button>
 
       <div ref={ref} className="ml-auto flex items-center gap-2 sm:gap-3">
-        {allowRoleSwitch && (
-          <label className="flex items-center gap-2 rounded-full border border-dashed border-[#ff9d66] bg-[#ff9d66]/10 py-1 pl-3 pr-1 text-xs font-semibold">
-            <span className="hidden sm:inline">Viewing as</span>
-            <span className="relative">
-              <select
-                value={role}
-                onChange={(e) => onRoleChange(e.target.value as Role)}
-                aria-label="Preview dashboard as role"
-                className="h-8 cursor-pointer appearance-none rounded-full bg-[#1f1218] pl-3 pr-8 text-xs font-bold text-white outline-none transition-colors hover:bg-[#3a2730] focus-visible:ring-2 focus-visible:ring-[#ff9d66]"
-              >
-                {roles.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-              <Icon name="chevron" className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white" />
-            </span>
-          </label>
-        )}
-
         {/* notifikasi */}
         <div className="relative">
           <button
