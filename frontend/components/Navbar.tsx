@@ -10,7 +10,7 @@ import Reveal from "@/components/ui/Reveal";
 
 /* Link navbar asli (di dalam hero, desktop) */
 const linkCls =
-  "relative text-[13px] font-semibold after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-full after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:scale-x-100";
+  "relative text-sm font-semibold after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:w-full after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:scale-x-100 lg:text-[15px]";
 
 /* Tombol bar melayang. Sengaja TANPA class display (inline-flex/hidden),
    supaya tidak bentrok. Display diatur di tempat pemakaian. */
@@ -127,10 +127,10 @@ export default function Navbar() {
           className="relative flex h-[3.25rem] items-center justify-between max-md:invisible sm:h-[3.75rem] md:h-14"
         >
           <Link href="#home" aria-label="ETERA" className="inline-flex transition-transform duration-300 hover:scale-105">
-            <Logo iconClassName="h-9 w-9" textClassName="text-base font-black tracking-wide" />
+            <Logo iconClassName="h-9 w-9 lg:h-10 lg:w-10" textClassName="text-base font-black tracking-wide lg:text-lg" />
           </Link>
 
-          <ul className="hidden items-center gap-7 md:flex">
+          <ul className="hidden items-center gap-6 md:flex lg:gap-9">
             {navLinks.map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className={linkCls}>
