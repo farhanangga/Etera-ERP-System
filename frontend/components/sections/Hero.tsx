@@ -59,6 +59,7 @@ const stats = [
   { value: "1,200+", label: "Companies" },
   { value: "25K+", label: "Users" },
   { value: "12", label: "Countries" },
+  { value: "2M+", label: "Transactions" },
 ];
 
 /* ===== Style tombol (semua ukuran seragam) ===== */
@@ -196,8 +197,10 @@ export default async function Hero() {
       {/* pudar ke putih di dasar agar menyatu dengan section berikutnya */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-white to-transparent" />
 
-      {/* ===== Panel oranye (kiri) ===== */}
-      <div className="relative z-10 flex flex-col overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-5 pb-8 pt-5 text-[#1f1218] sm:rounded-b-[32px] sm:px-10 lg:mb-10 lg:rounded-b-none lg:rounded-br-[44px] lg:px-14 lg:pt-7">
+      {/* ===== Panel oranye (kiri) =====
+          Padding bawah sengaja sama dengan padding kiri-kanan (pb = px),
+          supaya kartu statistik di dasar panel berjarak sama di kiri, kanan, dan bawah. */}
+      <div className="relative z-10 flex flex-col overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-5 pb-5 pt-5 text-[#1f1218] sm:rounded-b-[32px] sm:px-10 sm:pb-10 lg:mb-10 lg:rounded-b-none lg:rounded-br-[44px] lg:px-14 lg:pb-14 lg:pt-7">
         {/* dekorasi panel: lingkaran gradasi gelap */}
         <div
           aria-hidden
@@ -258,19 +261,24 @@ export default async function Hero() {
                 See features
               </Link>
             </Reveal>
-
-            {/* statistik */}
-            <Reveal delay={1000} className="mt-6 max-w-[36rem] lg:[@media(max-height:620px)]:hidden">
-              <dl className="grid grid-cols-3 divide-x divide-[#1f1218]/10 rounded-2xl bg-white py-4 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5 sm:py-5">
-                {stats.map((s) => (
-                  <div key={s.label} className="px-2 text-center transition-transform duration-300 hover:-translate-y-0.5 sm:px-5">
-                    <dt className="text-2xl font-black leading-none tracking-tight sm:text-3xl">{s.value}</dt>
-                    <dd className="mt-1.5 text-xs font-semibold text-[#5d4a52]">{s.label}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
           </div>
+
+          {/* statistik: selebar panel dan menempel di dasar panel */}
+          <Reveal delay={1000} className="mt-6 lg:mt-2 lg:[@media(max-height:620px)]:hidden">
+            <dl className="grid grid-cols-2 rounded-2xl bg-white py-2 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5 sm:grid-cols-4 sm:py-7 lg:py-8">
+              {stats.map((s, i) => (
+                <div
+                  key={s.label}
+                  className={`border-[#1f1218]/10 px-2 py-4 text-center transition-transform duration-300 hover:-translate-y-0.5 sm:py-0 ${
+                    i % 2 === 1 ? "border-l" : ""
+                  } ${i >= 2 ? "border-t" : ""} sm:border-t-0 ${i > 0 ? "sm:border-l" : "sm:border-l-0"}`}
+                >
+                  <dt className="text-3xl font-black leading-none tracking-tight sm:text-3xl lg:text-4xl">{s.value}</dt>
+                  <dd className="mt-2 text-sm font-semibold text-[#5d4a52] lg:text-[15px]">{s.label}</dd>
+                </div>
+              ))}
+            </dl>
+          </Reveal>
         </div>
       </div>
 
