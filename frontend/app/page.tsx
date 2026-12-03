@@ -3,11 +3,9 @@ import { Suspense } from "react";
 import Hero from "@/components/sections/Hero";
 import About from "@/components/sections/About";
 import Steps from "@/components/sections/Steps";
-import Pricing from "@/components/sections/Pricing";
-import Faq from "@/components/sections/Faq";
-import Cta from "@/components/sections/Cta";
 import Footer from "@/components/sections/Footer";
 import PricingFaq from "@/components/sections/pricingFaq";
+import PageLoader from "@/components/ui/pageLoader";
 
 
 export const metadata: Metadata = {
@@ -20,7 +18,7 @@ export default function LandingPage() {
   return (
     <div className="overflow-x-clip bg-white font-sans text-[#1f1218]">
       <main>
-        <Suspense fallback={<div>Loading hero...</div>}>
+        <Suspense fallback={<PageLoader />}>
           <Hero />
           <About />
         </Suspense>
