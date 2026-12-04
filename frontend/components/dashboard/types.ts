@@ -10,6 +10,10 @@ export type Permission =
   | "inventory:adjust" // catat barang masuk / keluar / hitung stok
   | "inventory:cost" // lihat harga modal dan nilai stok
   | "sales:view"
+  | "sales:create" // membuat penjualan baru
+  | "sales:manage" // mengubah / membatalkan penjualan
+  | "sales:payment" // mencatat pembayaran
+  | "sales:all" // melihat penjualan semua orang
   | "purchasing:view"
   | "purchasing:create" // membuat PO (tanpa purchasing:manage disimpan sebagai draft)
   | "purchasing:manage" // memesan ke supplier dan membatalkan PO

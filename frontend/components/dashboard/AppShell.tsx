@@ -57,8 +57,6 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
     );
   }
 
-  const roles = (Object.keys(config.roleInfo) as Role[]).map((value) => ({ value, label: config.roleInfo[value].label }));
-
   return (
     <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can, updateUser, signOut }}>
       <div className="app-shell min-h-[100svh] bg-white text-[#1f1218]">
@@ -82,11 +80,7 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
           />
 
           <Topbar
-            role={role}
-            roles={roles}
-            allowRoleSwitch={config.settings.allowRoleSwitch}
             notifications={config.notifications}
-            onRoleChange={setRole}
             onMenu={() => setMobileOpen(true)}
           />
 
