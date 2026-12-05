@@ -197,10 +197,11 @@ export default async function Hero() {
       {/* pudar ke putih di dasar agar menyatu dengan section berikutnya */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-white to-transparent" />
 
-      {/* ===== Panel oranye (kiri) =====
+      {/* ===== Panel oranye (kiri di desktop, di bawah hero.png di mobile) =====
+          order-2 di mobile, order-1 di desktop.
           Padding bawah sengaja sama dengan padding kiri-kanan (pb = px),
           supaya kartu statistik di dasar panel berjarak sama di kiri, kanan, dan bawah. */}
-      <div className="relative z-10 flex flex-col overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-5 pb-5 pt-5 text-[#1f1218] sm:rounded-b-[32px] sm:px-10 sm:pb-10 lg:mb-10 lg:rounded-b-none lg:rounded-br-[44px] lg:px-14 lg:pb-14 lg:pt-7">
+      <div className="relative z-10 order-2 flex flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-5 pb-20 pt-5 text-[#1f1218] sm:rounded-[32px] sm:px-10 sm:pb-10 lg:order-1 lg:mb-10 lg:rounded-none lg:rounded-br-[44px] lg:px-14 lg:pb-14 lg:pt-7">
         {/* dekorasi panel: lingkaran gradasi gelap */}
         <div
           aria-hidden
@@ -282,8 +283,9 @@ export default async function Hero() {
         </div>
       </div>
 
-      {/* ===== Kolom kanan (tanpa latar sendiri, memakai latar bersama) ===== */}
-      <div className="relative flex flex-col items-center px-5 pb-12 pt-7 sm:px-10 lg:px-10 lg:pb-0 lg:pt-7">
+      {/* ===== Kolom kanan (di atas saat mobile, kanan saat desktop) =====
+          order-1 di mobile, order-2 di desktop. Tanpa latar sendiri, memakai latar bersama. */}
+      <div className="relative order-1 flex flex-col items-center px-5 pb-0 pt-25 sm:px-10 lg:order-2 lg:px-10 lg:pb-0 lg:pt-7">
         {/* blur hangat */}
         <div aria-hidden className="etera-drift pointer-events-none absolute -right-24 top-[22%] h-72 w-72 rounded-full bg-[#ff9d66]/30 blur-3xl" />
         {/* busur sudut kanan-atas */}
@@ -318,10 +320,12 @@ export default async function Hero() {
         </div>
 
         <Reveal variant="rise" duration={1100} delay={450} className="group relative z-10 mt-20 w-[min(86%,440px)] sm:mt-24 sm:w-[min(72%,480px)] md:mt-14 lg:mt-auto lg:w-[min(86%,560px,56vh)]">
-          {/* Div coklat (arch) di belakang hero.png */}
+          {/* Div coklat (arch) di belakang hero.png:
+              mobile/tablet = rounded atas saja (rounded bawah dihilangkan),
+              desktop (lg) = semua sudut rounded seperti semula. */}
           <div
             aria-hidden
-            className="absolute bottom-0 left-1/2 h-[58%] w-[108%] -translate-x-1/2 origin-bottom rounded-[36px] bg-[#1f1218] transition-transform duration-700 ease-out group-hover:scale-y-105 sm:w-[112%] sm:rounded-[44px]"
+            className="absolute bottom-0 left-1/2 h-[58%] w-[108%] -translate-x-1/2 origin-bottom rounded-b-none rounded-t-[36px] bg-[#1f1218] transition-transform duration-700 ease-out group-hover:scale-y-105 sm:w-[112%] sm:rounded-t-[44px] lg:rounded-[44px]"
           />
 
           {/* Mobile: modul dan Revenue di belakang hero.png (z-[1] < gambar z-10) */}
