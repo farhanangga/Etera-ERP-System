@@ -302,7 +302,7 @@ export default function PricingFaq() {
 
         {/* ================= CTA ================= */}
         <Reveal variant="scale" duration={900} className="mt-20 sm:mt-24 lg:mt-28">
-          <div className="relative overflow-hidden rounded-[36px] rounded-br-[64px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-8 py-12 text-[#1f1218] shadow-[0_28px_50px_-26px_rgba(255,157,102,.95)] sm:px-14 sm:py-16">
+          <div className="relative overflow-hidden rounded-[36px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-8 py-12 text-[#1f1218] shadow-[0_28px_50px_-26px_rgba(255,157,102,.95)] sm:px-14 sm:py-16">
             <div aria-hidden className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-gradient-to-br from-[#1f1218]/45 via-[#1f1218]/15 to-transparent" />
             <div aria-hidden className="pointer-events-none absolute -bottom-32 left-[30%] h-72 w-72 rounded-full bg-gradient-to-tr from-[#3b1d12]/40 via-[#1f1218]/10 to-transparent" />
             <div aria-hidden className="pointer-events-none absolute -right-8 top-[18%] h-48 w-48 rounded-full border border-[#1f1218]/20" />
