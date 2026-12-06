@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Chip from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
+import { MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import Modal, { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import { flow, fmtDate, idr, isOpenBill, payMeta, poMeta, receivedMap, subtotalOf, taxOf } from "./helpers";
 import type { PayMethod, PoCalc, PoStatus, PurchaseProduct, Receipt, Supplier, SupplierPayment, Warehouse } from "./types";
@@ -96,7 +97,37 @@ export default function PurchaseModal({ calc, supplier, products, warehouses, re
 
         {/* item */}
         <div className="overflow-x-auto rounded-xl border border-[#1f1218]/10">
-          <table className="w-full min-w-[520px] text-left text-sm">
+          <MobileList label="Order items" from="sm">
+            {order.items.map((it) => {
+              const p = productOf(it.productId);
+              const r = got[it.productId] ?? 0;
+              return (
+                <MobileItem key={it.productId}>
+                  <MobileHead title={p?.name ?? it.productId} subtitle={p?.sku} aside={<b className="font-bold tabular-nums">{idr(it.qty * it.cost)}</b>} />
+                  <MobileFields>
+                    <MobileField label="Ordered">
+                      <span className="tabular-nums">
+                        {it.qty} {p?.unit}
+                      </span>
+                    </MobileField>
+                    <MobileField label="Received">
+                      {showReceived ? (
+                        <span className={`tabular-nums ${r >= it.qty ? "font-bold" : r > 0 ? "font-bold text-[#e8641f]" : "text-[#5d4a52]"}`}>
+                          {r} / {it.qty}
+                        </span>
+                      ) : (
+                        <span className="text-[#5d4a52]">—</span>
+                      )}
+                    </MobileField>
+                    <MobileField label="Unit cost">
+                      <span className="tabular-nums">{idr(it.cost)}</span>
+                    </MobileField>
+                  </MobileFields>
+                </MobileItem>
+              );
+            })}
+          </MobileList>
+          <table className="hidden w-full min-w-[520px] text-left text-sm sm:table">
             <thead>
               <tr className="bg-[#1f1218]/[0.04] text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                 <th className="py-2.5 pl-4 pr-3">Item</th>
