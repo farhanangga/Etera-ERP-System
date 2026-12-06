@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import { Empty, Kpi, Pager, SearchBox, Select } from "@/components/purchasing/parts";
@@ -274,7 +275,59 @@ export default function FinanceView({ data }: { data: FinanceData }) {
             </div>
 
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[900px] text-left text-sm">
+              <MobileList label={isInvoice ? "Invoices" : "Bills"}>
+                {pageRows.map((c) => (
+                  <MobileItem key={c.doc.id}>
+                    <MobileHead
+                      title={c.doc.number}
+                      subtitle={`${fmtDate(c.doc.date)}${c.doc.ref ? ` · ${c.doc.ref}` : ""}`}
+                      aside={
+                        <>
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">Balance</span>
+                          <b className={`font-bold tabular-nums ${c.overdue ? "text-[#9f2a20]" : ""}`}>{idr(c.balance)}</b>
+                        </>
+                      }
+                    />
+                    <p className="mt-2 text-sm font-semibold">{c.doc.party}</p>
+                    <MobileChips>
+                      <Chip tone={statusMeta[c.status].tone}>{statusMeta[c.status].label}</Chip>
+                      {c.overdue && <Chip tone="red">Overdue</Chip>}
+                      {c.payments > 0 && (
+                        <span className="text-xs text-[#5d4a52]">
+                          {c.payments} payment{c.payments === 1 ? "" : "s"}
+                        </span>
+                      )}
+                    </MobileChips>
+                    <MobileFields>
+                      <MobileField label="Due">
+                        {fmtDate(c.doc.dueDate)}
+                        {c.overdue && (
+                          <span className="block text-xs font-semibold text-[#9f2a20]">
+                            {c.daysLate} day{c.daysLate === 1 ? "" : "s"} late
+                          </span>
+                        )}
+                      </MobileField>
+                      <MobileField label="Total">
+                        <span className="tabular-nums">{idr(c.doc.total)}</span>
+                      </MobileField>
+                    </MobileFields>
+                    <MobileActions>
+                      {c.balance > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setPayModal({ kind, docId: c.doc.id })}
+                          className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                        >
+                          {isInvoice ? "Record payment" : "Pay"}
+                        </button>
+                      ) : (
+                        <span className="px-2 text-xs font-bold text-[#5d4a52]">Settled</span>
+                      )}
+                    </MobileActions>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[900px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">{isInvoice ? "Invoice" : "Bill"}</th>
@@ -399,7 +452,30 @@ export default function FinanceView({ data }: { data: FinanceData }) {
               </div>
 
               <div className="overflow-x-auto border-t border-[#1f1218]/10">
-                <table className="w-full min-w-[820px] text-left text-sm">
+                <MobileList label="Transactions">
+                  {cPageRows.map((t) => {
+                    const doc = docOf(t.docId);
+                    return (
+                      <MobileItem key={t.id}>
+                        <MobileHead
+                          title={doc ? `${doc.number} · ${doc.party}` : t.note || t.category}
+                          subtitle={`${fmtDate(t.date)} · by ${t.by}`}
+                          aside={
+                            <b className={`font-bold tabular-nums ${t.type === "out" ? "text-[#9f2a20]" : ""}`}>
+                              {t.type === "out" ? "− " : "+ "}
+                              {idr(t.amount)}
+                            </b>
+                          }
+                        />
+                        <MobileChips>
+                          <Chip tone="soft">{t.category}</Chip>
+                          <span className="text-xs text-[#5d4a52]">{accountName(t.accountId)}</span>
+                        </MobileChips>
+                      </MobileItem>
+                    );
+                  })}
+                </MobileList>
+                <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
                   <thead>
                     <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                       <th className="py-3 pl-5 pr-3">Date</th>
