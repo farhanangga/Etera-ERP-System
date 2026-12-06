@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import { addDays, calcPo, fmtDate, idr, isOpenBill, payMeta, poMeta, receivedMap } from "./helpers";
@@ -375,7 +376,58 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
             </div>
 
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[980px] text-left text-sm">
+              <MobileList label="Purchase orders">
+                {pageRows.map((c) => {
+                  const sup = supplierOf(c.order.supplierId);
+                  const bill = isOpenBill(c.order.status);
+                  const receivable = canReceive && c.order.status === "ordered" && c.delivery !== "full";
+                  return (
+                    <MobileItem key={c.order.id}>
+                      <MobileHead title={c.order.number} subtitle={fmtDate(c.order.date)} aside={<b className="font-bold tabular-nums">{idr(c.total)}</b>} />
+                      <p className="mt-2 text-sm">
+                        <span className="font-semibold">{sup?.name ?? "—"}</span>
+                        <span className="text-xs text-[#5d4a52]"> · {canAll ? `by ${c.order.createdBy}` : sup?.city}</span>
+                      </p>
+                      <MobileChips>
+                        <Chip tone={poMeta[c.order.status].tone}>{poMeta[c.order.status].label}</Chip>
+                        {bill && <Chip tone={payMeta[c.pay].tone}>{payMeta[c.pay].label}</Chip>}
+                        {bill && c.overdue && <Chip tone="red">Overdue</Chip>}
+                      </MobileChips>
+                      {bill && c.balance > 0 && (
+                        <p className="mt-2 text-xs text-[#5d4a52]">
+                          {idr(c.balance)} due {fmtDate(c.order.dueDate)}
+                        </p>
+                      )}
+                      {(c.order.status === "ordered" || c.order.status === "received") && (
+                        <MobileFields>
+                          <MobileField label="Delivery" wide>
+                            <Delivery c={c} />
+                          </MobileField>
+                        </MobileFields>
+                      )}
+                      <MobileActions>
+                        {receivable && (
+                          <button
+                            type="button"
+                            onClick={() => setReceiveId(c.order.id)}
+                            className="rounded-full bg-[#ff9d66]/30 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]"
+                          >
+                            Receive
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDetailId(c.order.id)}
+                          className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                        >
+                          View
+                        </button>
+                      </MobileActions>
+                    </MobileItem>
+                  );
+                })}
+              </MobileList>
+              <table className="hidden w-full min-w-[980px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Purchase order</th>
@@ -466,7 +518,31 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
               <p className="text-sm text-[#5d4a52] sm:ml-auto">{supplierRows.length} suppliers</p>
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <MobileList label="Suppliers">
+                {sPageRows.map(({ s, orders: n, total, balance, overdue }) => (
+                  <MobileItem key={s.id}>
+                    <MobileHead title={s.name} subtitle={`${s.city}${s.phone ? ` · ${s.phone}` : ""}`} aside={<b className="font-bold tabular-nums">{idr(total)}</b>} />
+                    <MobileFields>
+                      <MobileField label="Terms">
+                        {s.termDays > 0 ? `${s.termDays} days` : "Pay on delivery"}
+                        <span className="block text-xs text-[#5d4a52]">About {s.leadDays} days to deliver</span>
+                      </MobileField>
+                      <MobileField label="Orders">
+                        <span className="tabular-nums">{n}</span>
+                      </MobileField>
+                      {canPay && (
+                        <MobileField label="We owe" wide>
+                          <span className="inline-flex items-center gap-2">
+                            <b className="tabular-nums">{idr(balance)}</b>
+                            {overdue && <Chip tone="red">Overdue</Chip>}
+                          </span>
+                        </MobileField>
+                      )}
+                    </MobileFields>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Supplier</th>
@@ -522,7 +598,31 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
               </p>
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <MobileList label="Payments">
+                {pPageRows.map(({ p, order }) => (
+                  <MobileItem key={p.id}>
+                    <MobileHead
+                      title={
+                        <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline-offset-4 hover:underline">
+                          {order.number}
+                        </button>
+                      }
+                      subtitle={fmtDate(p.date)}
+                      aside={<b className="font-bold tabular-nums">{idr(p.amount)}</b>}
+                    />
+                    <MobileFields>
+                      <MobileField label="Supplier">{supplierOf(order.supplierId)?.name ?? "—"}</MobileField>
+                      <MobileField label="Method">
+                        <Chip tone="soft">{methodLabel(p.method)}</Chip>
+                      </MobileField>
+                      <MobileField label="Reference" wide>
+                        <span className="text-[#5d4a52]">{p.ref || "—"}</span>
+                      </MobileField>
+                    </MobileFields>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Date</th>
