@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "@/components/dashboard/app-context";
 import Chip, { type ChipTone } from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import AdjustModal, { type AdjustPayload } from "./AdjustModal";
@@ -339,7 +340,64 @@ export default function InventoryView({ data }: { data: InventoryData }) {
             </div>
 
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[820px] text-left text-sm">
+              <MobileList label="Products">
+                {pageRows.map((p) => {
+                  const qty = qtyOf(p);
+                  const stForRow = wh === "all" ? statusOf(qty, p.min) : statusOf(qty, Math.ceil(p.min / data.warehouses.length));
+                  const meta = statusMeta[stForRow];
+                  const barMax = wh === "all" ? Math.max(p.min * 2, 1) : Math.max(Math.ceil(p.min / data.warehouses.length) * 2, 1);
+                  return (
+                    <MobileItem key={p.id}>
+                      <MobileHead title={p.name} subtitle={`${p.sku} · ${p.category}`} aside={<Chip tone={meta.tone}>{meta.label}</Chip>} />
+                      <div className="mt-3">
+                        <p className="text-sm">
+                          <b className="font-black">{qty.toLocaleString("id-ID")}</b> <span className="text-xs text-[#5d4a52]">{p.unit}</span>
+                        </p>
+                        <div className="mt-1.5 h-1.5 w-full max-w-xs rounded-full bg-[#1f1218]/[0.08]">
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-500 ${stForRow === "low" ? "bg-[#c8362b]" : "bg-[#ff9d66]"}`}
+                            style={{ width: `${Math.min(100, (qty / barMax) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                      <MobileFields>
+                        {canCost && (
+                          <MobileField label="Cost">
+                            <span className="tabular-nums">{idr(p.cost)}</span>
+                          </MobileField>
+                        )}
+                        <MobileField label="Price">
+                          <b className="tabular-nums">{idr(p.price)}</b>
+                        </MobileField>
+                      </MobileFields>
+                      {(canAdjust || canManage) && (
+                        <MobileActions>
+                          {canAdjust && (
+                            <button
+                              type="button"
+                              onClick={() => setAdjustModal({ open: true, productId: p.id })}
+                              className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                            >
+                              Adjust
+                            </button>
+                          )}
+                          {canManage && (
+                            <button
+                              type="button"
+                              onClick={() => setProductModal({ open: true, product: p })}
+                              aria-label={`Edit ${p.name}`}
+                              className="grid h-8 w-8 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                            >
+                              <Icon name="edit" className="h-4 w-4" />
+                            </button>
+                          )}
+                        </MobileActions>
+                      )}
+                    </MobileItem>
+                  );
+                })}
+              </MobileList>
+              <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Product</th>
@@ -493,7 +551,30 @@ export default function InventoryView({ data }: { data: InventoryData }) {
               ))}
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <MobileList label="Stock movements">
+                {shownMoves.map((m) => (
+                  <MobileItem key={m.id}>
+                    <MobileHead
+                      title={m.product}
+                      subtitle={m.date}
+                      aside={
+                        <b className={`font-black tabular-nums ${m.qty < 0 ? "text-[#9f2a20]" : ""}`}>{m.qty > 0 ? `+${m.qty}` : m.qty}</b>
+                      }
+                    />
+                    <MobileChips>
+                      <Chip tone={moveMeta[m.type].tone}>{moveMeta[m.type].label}</Chip>
+                      <span className="text-xs text-[#5d4a52]">{whName(m.warehouseId)}</span>
+                    </MobileChips>
+                    <MobileFields>
+                      <MobileField label="Reference">
+                        <span className="text-[#5d4a52]">{m.ref || "—"}</span>
+                      </MobileField>
+                      <MobileField label="By">{m.by}</MobileField>
+                    </MobileFields>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Date</th>
