@@ -37,7 +37,35 @@ function NotificationsForm({ data }: { data: NotificationsData }) {
             <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold text-[#5d4a52]">There are no notifications for your role yet.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-left text-sm">
+              <div className="md:hidden">
+                <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 pb-2 text-[11px] font-bold">
+                  {(["inApp", "email"] as NotifChannel[]).map((ch) => {
+                    const all = events.every((n) => prefsDraft[n.id][ch]);
+                    return (
+                      <button key={ch} type="button" onClick={() => setAllPrefs(ch, !all)} className="text-[#e8641f] hover:underline">
+                        {ch === "inApp" ? "In-app" : "Email"}: {all ? "turn all off" : "turn all on"}
+                      </button>
+                    );
+                  })}
+                </div>
+                <ul className="divide-y divide-[#1f1218]/10 border-t border-[#1f1218]/10">
+                  {events.map((n) => (
+                    <li key={n.id} className="py-4">
+                      <b className="block">{n.label}</b>
+                      <span className="block text-xs text-[#5d4a52]">{n.description}</span>
+                      <div className="mt-3 flex items-center gap-6">
+                        {(["inApp", "email"] as NotifChannel[]).map((ch) => (
+                          <span key={ch} className="flex items-center gap-2 text-xs font-bold text-[#5d4a52]">
+                            <Toggle checked={prefsDraft[n.id][ch]} onChange={(v) => setPref(n.id, ch, v)} label={`${n.label} – ${ch === "inApp" ? "in-app" : "email"}`} />
+                            {ch === "inApp" ? "In-app" : "Email"}
+                          </span>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <table className="hidden w-full min-w-[520px] text-left text-sm md:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-2 pr-3">Event</th>

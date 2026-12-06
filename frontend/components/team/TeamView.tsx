@@ -7,6 +7,7 @@ import type { Permission, Role } from "@/components/dashboard/types";
 import { Empty, Kpi, Pager, SearchBox, Select } from "@/components/purchasing/parts";
 import Chip from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
+import { MobileActions, MobileChips, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import { daysAgo, initials, relTime, roleTone, statusMeta } from "./helpers";
@@ -230,7 +231,37 @@ export default function TeamView({ data }: { data: TeamData }) {
               ))}
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <MobileList label="Members">
+                {pageRows.map((m) => (
+                  <MobileItem key={m.id}>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#ff9d66]/30 text-xs font-black">{initials(m.name || m.email)}</span>
+                      <span className="min-w-0 flex-1 leading-tight">
+                        <b className="flex items-center gap-2">
+                          <span className="truncate">{m.name || "Not joined yet"}</span>
+                          {isSelf(m) && <Chip tone="soft">You</Chip>}
+                        </b>
+                        <span className="block truncate text-xs text-[#5d4a52]">{m.email}</span>
+                      </span>
+                    </div>
+                    <MobileChips>
+                      <Chip tone={roleTone[m.role]}>{label(m.role)}</Chip>
+                      <Chip tone={statusMeta[m.status].tone}>{statusMeta[m.status].label}</Chip>
+                    </MobileChips>
+                    <p className="mt-2 text-xs text-[#5d4a52]">
+                      {m.status === "invited" && m.invitedOn
+                        ? `Invited ${daysAgo(m.invitedOn, data.today) === 0 ? "today" : `${daysAgo(m.invitedOn, data.today)} day${daysAgo(m.invitedOn, data.today) === 1 ? "" : "s"} ago`}`
+                        : `Last active ${relTime(m.lastActive, data.today)}`}
+                    </p>
+                    <MobileActions>
+                      <button type="button" onClick={() => setManageId(m.id)} className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                        Manage
+                      </button>
+                    </MobileActions>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
                   <tr className={th}>
                     <th className="py-3 pl-5 pr-3">Member</th>
@@ -331,7 +362,47 @@ export default function TeamView({ data }: { data: TeamData }) {
                 </p>
               )}
               <div className="overflow-x-auto border-t border-[#1f1218]/10">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <div className="lg:hidden">
+                  {data.catalog.map((g) => (
+                    <div key={g.group}>
+                      <p className="bg-[#1f1218]/[0.04] px-4 py-2 text-xs font-black uppercase tracking-wider sm:px-5">{g.group}</p>
+                      <ul className="divide-y divide-[#1f1218]/10">
+                        {g.items.map((it) => (
+                          <li key={it.perm} className="px-4 py-3.5 sm:px-5">
+                            <span className="block text-sm font-semibold">{it.label}</span>
+                            {it.hint && <span className="block text-xs text-[#5d4a52]">{it.hint}</span>}
+                            <div className="mt-2.5 flex flex-wrap gap-2">
+                              {data.roles.map((r) => {
+                                const on = perms[r].includes(it.perm);
+                                const locked = r === "owner" || !isOwnerLevel;
+                                const changed = on !== saved[r].includes(it.perm);
+                                return (
+                                  <button
+                                    key={r}
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={on}
+                                    aria-label={`${it.label} for ${label(r)}`}
+                                    disabled={locked}
+                                    onClick={() => toggle(r, it.perm)}
+                                    title={r === "owner" ? "Owner always has full access" : undefined}
+                                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors duration-200 ${
+                                      on ? "border-[#1f1218] bg-[#1f1218] text-white" : "border-[#1f1218]/20 bg-white text-[#5d4a52]"
+                                    } ${changed ? "ring-4 ring-[#ff9d66]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[#ff9d66]"} ${locked && !on ? "opacity-40" : ""}`}
+                                  >
+                                    {on && <Icon name="check" className="h-3.5 w-3.5 text-[#ff9d66]" />}
+                                    {label(r)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                   <thead>
                     <tr className={th}>
                       <th className="py-3 pl-5 pr-3">Permission</th>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import Modal, { Field, btnGhost, btnPrimary, fieldCls } from "@/components/ui/Modal";
 import type { PurchaseOrder, PurchaseProduct, Warehouse } from "./types";
 
@@ -64,7 +65,47 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-[#1f1218]/10">
-          <table className="w-full min-w-[480px] text-left text-sm">
+          <MobileList label="Items to receive" from="sm">
+            {order.items.map((it) => {
+              const p = productOf(it.productId);
+              const left = remaining(it.productId, it.qty);
+              return (
+                <MobileItem key={it.productId}>
+                  <MobileHead title={p?.name ?? it.productId} subtitle={p?.sku} />
+                  <MobileFields>
+                    <MobileField label="Ordered">
+                      <span className="tabular-nums">
+                        {it.qty} {p?.unit}
+                      </span>
+                    </MobileField>
+                    <MobileField label="Received">
+                      <span className="tabular-nums">{got[it.productId] ?? 0}</span>
+                    </MobileField>
+                    <MobileField label="Receiving now" wide>
+                      {left === 0 ? (
+                        <span className="flex items-center gap-1.5 text-xs font-bold text-[#5d4a52]">
+                          <Icon name="check" className="h-4 w-4" />
+                          Complete
+                        </span>
+                      ) : (
+                        <input
+                          aria-label={`Quantity received for ${p?.name ?? it.productId}`}
+                          type="number"
+                          min={0}
+                          max={left}
+                          inputMode="numeric"
+                          value={qty[it.productId] ?? ""}
+                          onChange={(e) => setQty({ ...qty, [it.productId]: e.target.value })}
+                          className={`${fieldCls()} w-full`}
+                        />
+                      )}
+                    </MobileField>
+                  </MobileFields>
+                </MobileItem>
+              );
+            })}
+          </MobileList>
+          <table className="hidden w-full min-w-[480px] text-left text-sm sm:table">
             <thead>
               <tr className="bg-[#1f1218]/[0.04] text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                 <th className="py-2.5 pl-4 pr-3">Item</th>

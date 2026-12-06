@@ -6,6 +6,7 @@ import { useApp } from "@/components/dashboard/app-context";
 import { Empty, Kpi, Pager, Select } from "@/components/purchasing/parts";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import { BarList, MonthlyBars } from "./Charts";
@@ -248,7 +249,31 @@ export default function ReportsView({ data }: { data: ReportData }) {
                 </Select>
               </div>
               <div className="overflow-x-auto border-t border-[#1f1218]/10">
-                <table className="w-full min-w-[820px] text-left text-sm">
+                <MobileList label="Product performance">
+                  {pageRows.map((r) => (
+                    <MobileItem key={r.p.id}>
+                      <MobileHead title={r.p.name} subtitle={r.p.sku} aside={<b className="font-bold tabular-nums">{idr(r.revenue)}</b>} />
+                      <MobileChips>
+                        <Chip tone="soft">{r.p.category}</Chip>
+                      </MobileChips>
+                      <MobileFields>
+                        <MobileField label="Units">
+                          <span className="tabular-nums">{num(r.units)}</span>
+                        </MobileField>
+                        <MobileField label="Gross profit">
+                          <span className="tabular-nums">{idr(r.profit)}</span>
+                        </MobileField>
+                        <MobileField label="Margin">
+                          <span className="tabular-nums">{pct(r.margin)}</span>
+                        </MobileField>
+                        <MobileField label="Share">
+                          <span className="tabular-nums">{pct(r.share)}</span>
+                        </MobileField>
+                      </MobileFields>
+                    </MobileItem>
+                  ))}
+                </MobileList>
+                <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
                   <thead>
                     <tr className={th}>
                       <th className="py-3 pl-5 pr-3">Product</th>
@@ -305,7 +330,33 @@ export default function ReportsView({ data }: { data: ReportData }) {
                 <p className="text-sm text-[#5d4a52]">{range}</p>
               </div>
               <div className="overflow-x-auto border-t border-[#1f1218]/10">
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <MobileList label="Spend by supplier">
+                  {purch.rows.map((r) => {
+                    const before = purchPrev?.rows.find((x) => x.s.id === r.s.id)?.spend ?? null;
+                    const d = delta(r.spend, before, vs);
+                    return (
+                      <MobileItem key={r.s.id}>
+                        <MobileHead title={r.s.name} aside={<b className="font-bold tabular-nums">{idr(r.spend)}</b>} />
+                        <div className="mt-2.5 flex items-center gap-3">
+                          <span className="h-2 flex-1 overflow-hidden rounded-full bg-[#1f1218]/10">
+                            <span className="block h-full rounded-full bg-[#ff9d66]" style={{ width: `${r.share}%` }} />
+                          </span>
+                          <span className="text-sm tabular-nums">{pct(r.share)}</span>
+                        </div>
+                        <p className={`mt-2 text-xs tabular-nums text-[#5d4a52] ${d && d.pct > 0 ? "font-semibold" : ""}`}>
+                          {vs ? `Change ${vs}` : "Change"}: {d ? `${d.pct >= 0 ? "+" : "−"}${Math.abs(d.pct).toFixed(1).replace(".", ",")}%` : "—"}
+                        </p>
+                      </MobileItem>
+                    );
+                  })}
+                  <MobileItem className="bg-[#1f1218]/[0.04]">
+                    <MobileHead title="Total" aside={<b className="font-black tabular-nums">{idr(purch.total)}</b>} />
+                    <p className="mt-2 text-xs font-bold tabular-nums text-[#5d4a52]">
+                      {vs ? `Change ${vs}` : "Change"}: {purchPrev ? deltaText(delta(purch.total, purchPrev.total, ""), "—").trim() : "—"}
+                    </p>
+                  </MobileItem>
+                </MobileList>
+                <table className="hidden w-full min-w-[720px] text-left text-sm lg:table">
                   <thead>
                     <tr className={th}>
                       <th className="py-3 pl-5 pr-3">Supplier</th>
@@ -380,7 +431,47 @@ export default function ReportsView({ data }: { data: ReportData }) {
                 )}
               </div>
               <div className="overflow-x-auto border-t border-[#1f1218]/10">
-                <table className="w-full min-w-[560px] text-left text-sm">
+                <MobileList label="Reorder list">
+                  {stock.reorder.map((p) => (
+                    <MobileItem key={p.id}>
+                      <MobileHead
+                        title={p.name}
+                        subtitle={p.sku}
+                        aside={
+                          <span className="inline-flex items-center gap-2">
+                            {p.stock <= 0 && <Chip tone="red">Out</Chip>}
+                            <b className="tabular-nums">{p.stock}</b>
+                            <span className="text-xs text-[#5d4a52]">in stock</span>
+                          </span>
+                        }
+                      />
+                      <MobileFields>
+                        <MobileField label="Minimum">
+                          <span className="tabular-nums">{p.min}</span>
+                        </MobileField>
+                        <MobileField label="Suggested order">
+                          <b className="tabular-nums">
+                            {reorderQty(p)} {p.unit}
+                          </b>
+                        </MobileField>
+                        {canCost && (
+                          <MobileField label="Estimated cost" wide>
+                            <span className="tabular-nums">{idr(reorderQty(p) * p.cost)}</span>
+                          </MobileField>
+                        )}
+                      </MobileFields>
+                    </MobileItem>
+                  ))}
+                  {canCost && stock.reorder.length > 0 && (
+                    <MobileItem className="bg-[#1f1218]/[0.04]">
+                      <MobileHead
+                        title={`Total · ${stock.reorder.length} products`}
+                        aside={<b className="font-black tabular-nums">{idr(stock.reorder.reduce((s, p) => s + reorderQty(p) * p.cost, 0))}</b>}
+                      />
+                    </MobileItem>
+                  )}
+                </MobileList>
+                <table className="hidden w-full min-w-[560px] text-left text-sm lg:table">
                   <thead>
                     <tr className={th}>
                       <th className="py-3 pl-5 pr-3">Product</th>

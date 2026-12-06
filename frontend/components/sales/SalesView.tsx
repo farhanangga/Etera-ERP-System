@@ -6,6 +6,7 @@ import { useApp } from "@/components/dashboard/app-context";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
+import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import Reveal from "@/components/ui/Reveal";
 import { addDays, calcOrder, fmtDate, idr, isBooked, orderMeta, payMeta } from "./helpers";
 import NewSaleModal, { type NewSalePayload } from "./NewSaleModal";
@@ -427,7 +428,45 @@ export default function SalesView({ data }: { data: SalesData }) {
             </div>
 
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <MobileList label="Orders">
+                {pageRows.map((c) => {
+                  const cust = customerOf(c.order.customerId);
+                  const booked = isBooked(c.order.status);
+                  return (
+                    <MobileItem key={c.order.id}>
+                      <MobileHead
+                        title={c.order.number}
+                        subtitle={fmtDate(c.order.date)}
+                        aside={<b className="font-bold tabular-nums">{idr(c.total)}</b>}
+                      />
+                      <p className="mt-2 text-sm">
+                        <span className="font-semibold">{cust?.name ?? "—"}</span>
+                        <span className="text-xs text-[#5d4a52]"> · {canAll ? `by ${c.order.createdBy}` : cust?.city}</span>
+                      </p>
+                      <MobileChips>
+                        <Chip tone={orderMeta[c.order.status].tone}>{orderMeta[c.order.status].label}</Chip>
+                        {booked && <Chip tone={payMeta[c.pay].tone}>{payMeta[c.pay].label}</Chip>}
+                        {booked && c.overdue && <Chip tone="red">Overdue</Chip>}
+                      </MobileChips>
+                      {booked && c.balance > 0 && (
+                        <p className="mt-2 text-xs text-[#5d4a52]">
+                          {idr(c.balance)} due {fmtDate(c.order.dueDate)}
+                        </p>
+                      )}
+                      <MobileActions>
+                        <button
+                          type="button"
+                          onClick={() => setDetailId(c.order.id)}
+                          className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                        >
+                          View
+                        </button>
+                      </MobileActions>
+                    </MobileItem>
+                  );
+                })}
+              </MobileList>
+              <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Order</th>
@@ -504,7 +543,32 @@ export default function SalesView({ data }: { data: SalesData }) {
               <p className="text-sm text-[#5d4a52] sm:ml-auto">{customerRows.length} customers</p>
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <MobileList label="Customers">
+                {cPageRows.map(({ c, orders: n, total, balance, overdue }) => (
+                  <MobileItem key={c.id}>
+                    <MobileHead
+                      title={c.name}
+                      subtitle={`${c.city}${c.phone ? ` · ${c.phone}` : ""}`}
+                      aside={<b className="font-bold tabular-nums">{idr(total)}</b>}
+                    />
+                    <MobileFields>
+                      <MobileField label="Terms">{c.termDays > 0 ? `${c.termDays} days` : "Pay now"}</MobileField>
+                      <MobileField label="Orders">
+                        <span className="tabular-nums">{n}</span>
+                      </MobileField>
+                      {canPay && (
+                        <MobileField label="Outstanding" wide>
+                          <span className="inline-flex items-center gap-2">
+                            <b className={`tabular-nums ${balance > 0 ? "" : "text-[#5d4a52]"}`}>{idr(balance)}</b>
+                            {overdue && <Chip tone="red">Overdue</Chip>}
+                          </span>
+                        </MobileField>
+                      )}
+                    </MobileFields>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Customer</th>
@@ -557,7 +621,31 @@ export default function SalesView({ data }: { data: SalesData }) {
               </p>
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[780px] text-left text-sm">
+              <MobileList label="Payments">
+                {pPageRows.map(({ p, order }) => (
+                  <MobileItem key={p.id}>
+                    <MobileHead
+                      title={
+                        <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline decoration-[#ff9d66] decoration-2 underline-offset-4 hover:text-[#e8641f]">
+                          {order.number}
+                        </button>
+                      }
+                      subtitle={fmtDate(p.date)}
+                      aside={<b className="font-bold tabular-nums">{idr(p.amount)}</b>}
+                    />
+                    <MobileFields>
+                      <MobileField label="Customer">{customerOf(order.customerId)?.name ?? "—"}</MobileField>
+                      <MobileField label="Method">
+                        <Chip tone="soft">{methodLabel(p.method)}</Chip>
+                      </MobileField>
+                      <MobileField label="Reference" wide>
+                        <span className="text-[#5d4a52]">{p.ref || "—"}</span>
+                      </MobileField>
+                    </MobileFields>
+                  </MobileItem>
+                ))}
+              </MobileList>
+              <table className="hidden w-full min-w-[780px] text-left text-sm lg:table">
                 <thead>
                   <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                     <th className="py-3 pl-5 pr-3">Date</th>

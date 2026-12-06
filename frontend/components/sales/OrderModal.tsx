@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Chip from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
+import { MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import Modal, { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import { fmtDate, flow, idr, isBooked, nextStep, orderMeta, payMeta, subtotalOf, taxOf } from "./helpers";
 import type { Customer, OrderCalc, OrderStatus, Payment, PayMethod, SaleProduct } from "./types";
@@ -83,7 +84,24 @@ export default function OrderModal({ calc, customer, products, payments, methods
 
         {/* item */}
         <div className="overflow-x-auto rounded-xl border border-[#1f1218]/10">
-          <table className="w-full min-w-[460px] text-left text-sm">
+          <MobileList label="Order items" from="sm">
+            {order.items.map((it) => {
+              const p = nameOf(it.productId);
+              return (
+                <MobileItem key={it.productId}>
+                  <MobileHead
+                    title={p?.name ?? it.productId}
+                    subtitle={p?.sku}
+                    aside={<b className="font-bold tabular-nums">{idr(it.qty * it.price)}</b>}
+                  />
+                  <p className="mt-1.5 text-xs tabular-nums text-[#5d4a52]">
+                    {it.qty} {p?.unit} × {idr(it.price)}
+                  </p>
+                </MobileItem>
+              );
+            })}
+          </MobileList>
+          <table className="hidden w-full min-w-[460px] text-left text-sm sm:table">
             <thead>
               <tr className="bg-[#1f1218]/[0.04] text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
                 <th className="py-2.5 pl-4 pr-3">Item</th>
