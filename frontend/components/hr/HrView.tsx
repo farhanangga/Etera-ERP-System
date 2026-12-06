@@ -6,6 +6,7 @@ import { useApp } from "@/components/dashboard/app-context";
 import { Empty, Kpi, Pager, SearchBox, Select } from "@/components/purchasing/parts";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import EmployeeModal, { type EmployeePayload } from "./EmployeeModal";
@@ -280,7 +281,48 @@ export default function HrView({ data }: { data: HrData }) {
               ))}
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <MobileList label="Employees">
+                {empPage.map((e) => {
+                  const st = statusOf(e);
+                  return (
+                    <MobileItem key={e.id}>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={e.name} />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <b className="block truncate">{e.name}</b>
+                          <span className="block truncate text-xs text-[#5d4a52]">
+                            {e.position} · {e.department}
+                          </span>
+                        </span>
+                        <Chip tone={st === "active" ? "brown" : st === "on_leave" ? "orange" : "soft"}>{st === "active" ? "Active" : st === "on_leave" ? "On leave" : "Inactive"}</Chip>
+                      </div>
+                      <MobileFields>
+                        <MobileField label="Joined">
+                          {fmtDate(e.joined)}
+                          <span className="block text-xs text-[#5d4a52]">{tenure(e.joined, data.today)}</span>
+                        </MobileField>
+                        {canPayroll && (
+                          <MobileField label="Base salary">
+                            <b className="tabular-nums">{e.baseSalary > 0 ? idr(e.baseSalary) : "—"}</b>
+                          </MobileField>
+                        )}
+                        <MobileField label="Contact" wide>
+                          {e.phone || "—"}
+                          <span className="block break-all text-xs text-[#5d4a52]">{e.email}</span>
+                        </MobileField>
+                      </MobileFields>
+                      {canManage && (
+                        <MobileActions>
+                          <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                            Edit
+                          </button>
+                        </MobileActions>
+                      )}
+                    </MobileItem>
+                  );
+                })}
+              </MobileList>
+              <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
                 <thead>
                   <tr className={th}>
                     <th className="py-3 pl-5 pr-3">Employee</th>
@@ -375,7 +417,37 @@ export default function HrView({ data }: { data: HrData }) {
               </div>
             ) : (
               <div className="overflow-x-auto border-t border-[#1f1218]/10">
-                <table className="w-full min-w-[700px] text-left text-sm">
+                <MobileList label="Attendance">
+                  {attRows.map(({ e, rec, state, lv }) => (
+                    <MobileItem key={e.id}>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={e.name} />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <b className="block truncate">{e.name}</b>
+                          <span className="block truncate text-xs text-[#5d4a52]">{e.department}</span>
+                        </span>
+                        <span className="shrink-0 text-right text-sm tabular-nums">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">Hours</span>
+                          {hours(rec?.in, rec?.out)}
+                        </span>
+                      </div>
+                      <MobileChips>
+                        {state === "none" ? <span className="text-xs text-[#5d4a52]">No record</span> : <Chip tone={attMeta[state].tone}>{attMeta[state].label}</Chip>}
+                        {state === "late" && <span className="text-xs text-[#5d4a52]">+{lateBy(rec?.in)} min</span>}
+                        {lv && <span className="text-xs text-[#5d4a52]">{leaveTypeLabel[lv.type]} leave</span>}
+                      </MobileChips>
+                      <MobileFields>
+                        <MobileField label="Clock in">
+                          <span className="tabular-nums">{rec?.in ?? "—"}</span>
+                        </MobileField>
+                        <MobileField label="Clock out">
+                          <span className="tabular-nums">{rec?.out ?? (rec?.in && attDate === data.today ? <span className="text-xs text-[#5d4a52]">Still working</span> : "—")}</span>
+                        </MobileField>
+                      </MobileFields>
+                    </MobileItem>
+                  ))}
+                </MobileList>
+                <table className="hidden w-full min-w-[700px] text-left text-sm lg:table">
                   <thead>
                     <tr className={th}>
                       <th className="py-3 pl-5 pr-3">Employee</th>
@@ -428,7 +500,53 @@ export default function HrView({ data }: { data: HrData }) {
               ))}
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <MobileList label="Leave requests">
+                {leavePage.map((l) => {
+                  const e = empOf(l.employeeId);
+                  const days = leaveDays(l);
+                  const left = e ? data.annualQuota - annualUsed(e.id, leaves, year) : 0;
+                  const over = l.status === "pending" && l.type === "annual" && days > left;
+                  return (
+                    <MobileItem key={l.id}>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={e?.name ?? "?"} />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <b className="block truncate">{e?.name ?? "Unknown"}</b>
+                          <span className="block text-xs text-[#5d4a52]">Requested {fmtDate(l.requestedOn)}</span>
+                        </span>
+                      </div>
+                      <MobileChips>
+                        <Chip tone="soft">{leaveTypeLabel[l.type]}</Chip>
+                        <Chip tone={leaveMeta[l.status].tone}>{leaveMeta[l.status].label}</Chip>
+                        {over && <Chip tone="red">Over quota</Chip>}
+                        {l.decidedBy && <span className="text-xs text-[#5d4a52]">by {l.decidedBy}</span>}
+                      </MobileChips>
+                      <MobileFields>
+                        <MobileField label="Dates" wide>
+                          {l.from === l.to ? fmtDate(l.from) : `${fmtDate(l.from)} – ${fmtDate(l.to)}`}
+                          <span className="block text-xs text-[#5d4a52]">
+                            {days} working day{days === 1 ? "" : "s"}
+                          </span>
+                        </MobileField>
+                        <MobileField label="Reason" wide>
+                          <span className="text-[#5d4a52]">{l.reason || "—"}</span>
+                        </MobileField>
+                      </MobileFields>
+                      {canManage && l.status === "pending" && (
+                        <MobileActions>
+                          <button type="button" onClick={() => decide(l.id, "rejected")} className="rounded-full px-3.5 py-1.5 text-xs font-bold text-[#9f2a20] transition-colors duration-200 hover:bg-[#c8362b]/10">
+                            Reject
+                          </button>
+                          <button type="button" onClick={() => decide(l.id, "approved")} className="rounded-full bg-[#1f1218] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218]">
+                            Approve
+                          </button>
+                        </MobileActions>
+                      )}
+                    </MobileItem>
+                  );
+                })}
+              </MobileList>
+              <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
                 <thead>
                   <tr className={th}>
                     <th className="py-3 pl-5 pr-3">Employee</th>
@@ -529,7 +647,53 @@ export default function HrView({ data }: { data: HrData }) {
                 ))}
             </div>
             <div className="overflow-x-auto border-t border-[#1f1218]/10">
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <MobileList label="Payroll">
+                {payroll.map((r) => (
+                  <MobileItem key={r.employee.id}>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={r.employee.name} />
+                      <span className="min-w-0 flex-1 leading-tight">
+                        <b className="block truncate">{r.employee.name}</b>
+                        <span className="block truncate text-xs text-[#5d4a52]">{r.employee.position}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">Net pay</span>
+                        <b className="font-black tabular-nums">{idr(r.net)}</b>
+                      </span>
+                    </div>
+                    <MobileFields>
+                      <MobileField label="Base salary">
+                        <span className="tabular-nums">{idr(r.employee.baseSalary)}</span>
+                      </MobileField>
+                      <MobileField label="Allowance">
+                        <span className="tabular-nums">{idr(r.employee.allowance)}</span>
+                      </MobileField>
+                      <MobileField label="Deductions" wide>
+                        <span className="tabular-nums">− {idr(r.social + r.unpaid)}</span>
+                        <span className="block text-xs text-[#5d4a52]">
+                          Social security {idr(r.social)}
+                          {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
+                        </span>
+                      </MobileField>
+                    </MobileFields>
+                  </MobileItem>
+                ))}
+                <MobileItem className="bg-[#1f1218]/[0.04]">
+                  <MobileHead title={`Total · ${payroll.length} employees`} aside={<b className="font-black tabular-nums">{idr(netTotal)}</b>} />
+                  <MobileFields>
+                    <MobileField label="Base salary">
+                      <span className="tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.baseSalary, 0))}</span>
+                    </MobileField>
+                    <MobileField label="Allowance">
+                      <span className="tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.allowance, 0))}</span>
+                    </MobileField>
+                    <MobileField label="Deductions" wide>
+                      <span className="tabular-nums">− {idr(payroll.reduce((s, r) => s + r.social + r.unpaid, 0))}</span>
+                    </MobileField>
+                  </MobileFields>
+                </MobileItem>
+              </MobileList>
+              <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
                 <thead>
                   <tr className={th}>
                     <th className="py-3 pl-5 pr-3">Employee</th>
