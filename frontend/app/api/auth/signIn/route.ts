@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 
-export const dynamic = "force-dynamic";
-
 export async function POST(req: Request) {
   const apiUrl = process.env.API_URL || "http://localhost:3001";
   const apiKey = process.env.API_SECRET_KEY;
