@@ -430,7 +430,7 @@ export default function Overview({ data }: Props) {
     <div className="mx-auto grid max-w-[1320px] gap-5">
       {/* banner sapaan */}
       <Reveal>
-        <section className="relative overflow-hidden rounded-[28px] rounded-br-[56px] bg-[#ff9d66] p-6 text-[#1f1218] sm:p-8">
+        <section className="relative overflow-hidden rounded-[28px] bg-[#ff9d66] p-6 text-[#1f1218] sm:p-8">
           <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/15" />
           <div aria-hidden className="pointer-events-none absolute -bottom-28 left-[35%] h-64 w-64 rounded-full bg-[#1f1218]/[0.06]" />
           <div
