@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import SignInForm, { type Account } from "@/components/auth/signInForm";
+import SignInForm from "@/components/auth/signInForm";
 
 export const metadata: Metadata = {
   title: "Sign In – ETERA",
@@ -7,20 +7,10 @@ export const metadata: Metadata = {
 };
 
 /* =====================================================================
-   DATA HALAMAN SIGN IN (statis) — atur semuanya di sini.
-   Catatan: ini hanya untuk demo/prototipe. Data ini ikut terkirim ke
-   browser, jadi JANGAN dipakai untuk akun asli. Untuk produksi, ganti
-   dengan pemanggilan API login (password di-hash di server).
+   DATA HALAMAN SIGN IN (statis) — atur teks dan tautan di sini.
+   Daftar akun dan pengecekan password ada di backend
+   (src/routes/signInRoutes.ts), diakses lewat /api/auth/signIn.
    ===================================================================== */
-
-/** Akun yang boleh masuk */
-const accounts: Account[] = [
-  { name: "Rina Pratama", email: "owner@etera.app", password: "Etera123", role: "Owner", company: "Toko Rina" },
-  { name: "Budi Santoso", email: "admin@etera.app", password: "Etera123", role: "Admin", company: "Toko Rina" },
-  { name: "Dewi Anggraini", email: "manager@etera.app", password: "Etera123", role: "Manager", company: "Toko Rina" },
-  { name: "Dedi Kurniawan", email: "finance@etera.app", password: "Etera123", role: "Finance", company: "Toko Rina" },
-  { name: "Sari Wulandari", email: "staff@etera.app", password: "Etera123", role: "Staff", company: "Toko Rina" },
-];
 
 /** Teks di panel oranye */
 const copy = {
@@ -36,18 +26,8 @@ const redirectTo = "/dashboard/main";
 const signUpHref = "/auth/signUp";
 const forgotHref = "/forgot-password";
 
-/** Tampilkan kotak "Demo account" di bawah form (matikan sebelum rilis) */
-const showDemoHint = true;
-
 export default function SignInPage() {
   return (
-    <SignInForm
-      accounts={accounts}
-      copy={copy}
-      redirectTo={redirectTo}
-      signUpHref={signUpHref}
-      forgotHref={forgotHref}
-      showDemoHint={showDemoHint}
-    />
+    <SignInForm copy={copy} redirectTo={redirectTo} signUpHref={signUpHref} forgotHref={forgotHref} />
   );
 }
