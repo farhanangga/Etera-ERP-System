@@ -1,28 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
 import Reveal from "@/components/ui/Reveal";
 import { saveSession } from "@/lib/session";
 
-export type Account = { name: string; email: string; password: string; role: string; company: string };
 export type SignInCopy = { lines: string[]; text: string; perks: string[] };
 
 type Props = {
-  accounts: Account[];
   copy: SignInCopy;
   redirectTo?: string;
   signUpHref?: string;
   forgotHref?: string;
-  showDemoHint?: boolean;
 };
 
 type Errors = { email?: string; password?: string; form?: string };
 
-const MAX_ATTEMPTS = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const inputBase =
@@ -69,24 +65,48 @@ function Field({
 }
 
 export default function SignInForm({
-  accounts,
   copy,
   redirectTo = "/dashboard",
   signUpHref = "/auth/signUp",
   forgotHref = "/forgot-password",
-  showDemoHint = false,
 }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
-  const [attempts, setAttempts] = useState(0);
+  const [locked, setLocked] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
 
-  const locked = attempts >= MAX_ATTEMPTS;
   const busy = status !== "idle";
+
+  /* Kembalikan form ke keadaan awal. Dipanggil setiap halaman ini tampil lagi
+     (mis. setelah Sign out), supaya tombol tidak tertinggal di "Signing in…"
+     atau "Success, redirecting…" dari login sebelumnya. */
+  const reset = useCallback(() => {
+    clearTimeout(redirectTimer.current);
+    setStatus("idle");
+    setEmail("");
+    setPassword("");
+    setShow(false);
+    setErrors({});
+  }, []);
+
+  useEffect(() => {
+    reset();
+    // halaman dipulihkan dari cache browser (tombol back / bfcache)
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) reset();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      clearTimeout(redirectTimer.current);
+    };
+  }, [pathname, reset]);
 
   async function onSubmit(e: { preventDefault(): void }) {
     e.preventDefault();
@@ -100,36 +120,53 @@ export default function SignInForm({
     if (next.email || next.password) return;
 
     setStatus("loading");
-    await new Promise((r) => setTimeout(r, 800)); // simulasi request
 
-    const account = accounts.find(
-      (a) => a.email.toLowerCase() === email.trim().toLowerCase() && a.password === password,
-    );
+    let res: Response | null = null;
+    let json: {
+      success?: boolean;
+      message?: string;
+      locked?: boolean;
+      attemptsLeft?: number;
+      data?: { name: string; email: string; role: string; company: string };
+    } | null = null;
+    try {
+      res = await fetch("/api/auth/signIn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      json = await res.json().catch(() => null);
+    } catch {
+      // jaringan putus
+    }
 
-    if (!account) {
-      const n = attempts + 1;
-      setAttempts(n);
+    if (!res || !json) {
+      setStatus("idle");
+      setErrors({ form: "Can’t reach the server. Please try again." });
+      return;
+    }
+
+    if (!res.ok || !json.success || !json.data) {
+      const isLocked = !!json.locked;
+      const left = json.attemptsLeft ?? 0;
+      setLocked(isLocked);
       setStatus("idle");
       setErrors({
-        form:
-          n >= MAX_ATTEMPTS
-            ? "Too many failed attempts. Please try again in 15 minutes."
-            : `Incorrect email or password. ${MAX_ATTEMPTS - n} attempt${MAX_ATTEMPTS - n === 1 ? "" : "s"} left.`,
+        form: isLocked
+          ? "Too many failed attempts. Please try again in 15 minutes."
+          : res.status === 401
+            ? `Incorrect email or password. ${left} attempt${left === 1 ? "" : "s"} left.`
+            : (json.message ?? "Something went wrong. Please try again."),
       });
       return;
     }
 
     // sesi sederhana (prototipe): tanpa password. Peran dipakai dashboard.
-    saveSession({ name: account.name, email: account.email, role: account.role, company: account.company }, remember);
+    const { name, email: accountEmail, role, company } = json.data;
+    saveSession({ name, email: accountEmail, role, company }, remember);
 
     setStatus("success");
-    setTimeout(() => router.push(redirectTo), 700);
-  }
-
-  function fillAccount(a: Account) {
-    setEmail(a.email);
-    setPassword(a.password);
-    setErrors({});
+    redirectTimer.current = setTimeout(() => router.replace(redirectTo), 700);
   }
 
   return (
@@ -298,35 +335,6 @@ export default function SignInForm({
               </button>
             </form>
           </Reveal>
-
-          {/* {showDemoHint && accounts.length > 0 && (
-            <Reveal delay={300}>
-              <div className="mt-6 rounded-2xl border border-dashed border-[#ff9d66] bg-[#ff9d66]/10 p-4 text-[13px]">
-                <p className="font-bold">
-                  Demo accounts <span className="font-semibold text-[#5d4a52]">· click one to fill the form</span>
-                </p>
-                <ul className="mt-3 grid gap-2">
-                  {accounts.map((a) => (
-                    <li key={a.email}>
-                      <button
-                        type="button"
-                        onClick={() => fillAccount(a)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-[#1f1218]/5 transition-colors duration-200 hover:bg-[#ff9d66]"
-                      >
-                        <span className="min-w-0 leading-tight">
-                          <b className="block truncate">{a.email}</b>
-                          <span className="text-[12px] text-[#1f1218]/70">
-                            {a.name} · {a.password}
-                          </span>
-                        </span>
-                        <span className="shrink-0 rounded-full bg-[#1f1218] px-2.5 py-0.5 text-[11px] font-bold text-white">{a.role}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Reveal>
-          )} */}
 
           <Reveal delay={400}>
             <p className="mt-7 text-center text-sm text-[#5d4a52]">

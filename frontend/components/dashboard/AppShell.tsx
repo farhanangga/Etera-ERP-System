@@ -1,20 +1,30 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { SESSION_KEY, clearSession, readSession, saveSession } from "@/lib/session";
 import { AppContext } from "./app-context";
 import Sidebar from "./Sidebar";
+import SignOutModal from "./SignOutModal";
 import Topbar from "./Topbar";
 import type { Permission, Role, SessionUser, ShellConfig } from "./types";
 
 /** Kerangka bersama semua halaman setelah login: sidebar + topbar + konteks peran */
 export default function AppShell({ config, children }: { config: ShellConfig; children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [role, setRole] = useState<Role>("staff");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  // pindah halaman (termasuk kembali ke Sign In): pastikan modal tidak tertinggal terbuka
+  useEffect(() => {
+    setConfirmOut(false);
+    setSigningOut(false);
+  }, [pathname]);
 
   // baca sesi dari Sign In
   useEffect(() => {
@@ -44,9 +54,17 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
     } catch {}
   }
 
+  /** Tombol Sign out hanya membuka konfirmasi; sesi dihapus setelah dikonfirmasi */
   function signOut() {
+    setConfirmOut(true);
+  }
+
+  async function confirmSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    await new Promise((r) => setTimeout(r, 700));
     clearSession();
-    router.push(config.settings.signInHref);
+    router.replace(config.settings.signInHref);
   }
 
   if (!user) {
@@ -87,6 +105,8 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
           <main className="relative px-4 pb-12 pt-6 sm:px-6 lg:px-8">{children}</main>
         </div>
       </div>
+
+      {confirmOut && <SignOutModal name={user.name} busy={signingOut} onCancel={() => setConfirmOut(false)} onConfirm={confirmSignOut} />}
     </AppContext.Provider>
   );
 }
