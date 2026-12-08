@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createHash, timingSafeEqual } from "crypto";
+import { company, members } from "../store";
 
 const router = Router();
 
@@ -12,18 +13,31 @@ type Account = {
 };
 
 /* =====================================================================
-   DATA AKUN (demo). Password TIDAK pernah dikirim ke browser: hanya
-   name, email, role, dan company yang dikembalikan saat login berhasil.
-   Untuk produksi, pindahkan ke database dan simpan password dalam bentuk
-   hash (bcrypt/argon2), bukan teks biasa.
+   AKUN LOGIN (demo). Nama, peran, dan perusahaan TIDAK ditulis di sini: diambil
+   dari data anggota tim (src/store), yang namanya mengikuti data karyawan (HR).
+   Di sini hanya ada password demo per email. Hanya anggota berstatus "active"
+   yang punya password di bawah yang bisa login.
+   Password TIDAK pernah dikirim ke browser: hanya name, email, role, dan company
+   yang dikembalikan saat login berhasil. Untuk produksi, pindahkan ke database dan
+   simpan password dalam bentuk hash (bcrypt/argon2), bukan teks biasa.
    ===================================================================== */
-const accounts: Account[] = [
-  { name: "Rina Pratama", email: "owner@etera.app", password: "Etera123", role: "Owner", company: "Toko Rina" },
-  { name: "Budi Santoso", email: "admin@etera.app", password: "Etera123", role: "Admin", company: "Toko Rina" },
-  { name: "Dewi Anggraini", email: "manager@etera.app", password: "Etera123", role: "Manager", company: "Toko Rina" },
-  { name: "Dedi Kurniawan", email: "finance@etera.app", password: "Etera123", role: "Finance", company: "Toko Rina" },
-  { name: "Sari Wulandari", email: "staff@etera.app", password: "Etera123", role: "Staff", company: "Toko Rina" },
-];
+const DEMO_PASSWORDS: Record<string, string> = {
+  "owner@etera.app": "Etera123",
+  "admin@etera.app": "Etera123",
+  "manager@etera.app": "Etera123",
+  "finance@etera.app": "Etera123",
+  "staff@etera.app": "Etera123",
+};
+
+const accounts: Account[] = members
+  .filter((m) => m.status === "active" && DEMO_PASSWORDS[m.email])
+  .map((m) => ({
+    name: m.name,
+    email: m.email,
+    password: DEMO_PASSWORDS[m.email]!,
+    role: m.role.charAt(0).toUpperCase() + m.role.slice(1),
+    company: company.name,
+  }));
 
 /* Batas percobaan gagal per email (disimpan di memori server) */
 const MAX_ATTEMPTS = 5;
