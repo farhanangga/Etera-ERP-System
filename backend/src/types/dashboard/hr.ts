@@ -47,6 +47,7 @@ export type HrData = {
   workingDays: number; // hari kerja per bulan, untuk potongan cuti tanpa gaji
   socialRate: number; // potongan jaminan sosial (BPJS) karyawan, mis. 0.04
   period: { month: string; label: string }; // bulan gaji, mis. { month: "2026-11", label: "November 2026" }
+  payrollPaid: { date: string; by: string } | null; // null = payroll bulan ini belum dibayar
   departments: string[];
   employees: Employee[];
   leaves: LeaveRequest[];

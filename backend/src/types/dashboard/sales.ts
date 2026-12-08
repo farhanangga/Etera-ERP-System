@@ -29,6 +29,7 @@ export type Payment = {
   method: PayMethod;
   ref: string;
   by: string;
+  accountId?: string; // rekening/kas yang dipilih di Finance (bila kosong, mengikuti metode)
 };
 
 /** Order beserta angka-angka turunannya */
