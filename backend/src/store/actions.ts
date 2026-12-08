@@ -1,0 +1,743 @@
+/* =====================================================================
+   SEMUA PERUBAHAN DATA (tulis) ada di sini. Tiap fungsi:
+     1. memeriksa masukan (aturan yang sama dengan modal di frontend, diulang di server),
+     2. mengubah catatan di store/index.ts, lalu
+     3. memanggil rebuild() supaya semua halaman (Sales, Purchasing, Inventory, Finance,
+        Reports, Dashboard, Team, HR) langsung membaca angka yang sama.
+   Hasilnya { ok: true, data } atau { ok: false, status, message }.
+
+   Pemeriksaan izin dilakukan di routes/dashboardRoutes.ts (sebelum fungsi di sini dipanggil).
+   Untuk produksi: ganti isi tiap fungsi dengan query database di dalam transaksi; bentuk
+   masukan dan hasilnya tidak perlu berubah.
+   ===================================================================== */
+import type { Order, OrderStatus, PayMethod, Payment } from "../types/dashboard/sales";
+import type { PoStatus, PurchaseOrder, Receipt, SupplierPayment } from "../types/dashboard/purchasing";
+import type { Txn } from "../types/dashboard/finance";
+import type { MovementType, Product } from "../types/dashboard/inventory";
+import type { Employee, EmpStatus, LeaveRequest, LeaveType } from "../types/dashboard/hr";
+import type { Member, MemberStatus } from "../types/dashboard/team";
+import type { Permission, Role } from "../types/dashboard/shell";
+import { config } from "../data/dashboard/config";
+import { catalog } from "../data/dashboard/team";
+import themeData from "../data/dashboard/settingsTheme";
+import seedInv from "./seed/inventory";
+import seedFin from "./seed/finance";
+import { isBooked, isOpenBill } from "./calc";
+import { nowIso, nowTime } from "./clock";
+import { payrollTotal } from "./payroll";
+import { addDays, prettyStamp, weekdaysBetween } from "./util";
+import { passwords } from "./credentials";
+import {
+  TODAY,
+  accounts,
+  allocations,
+  company,
+  customerOf,
+  employees,
+  extraEvents,
+  leaves,
+  manualMovements,
+  manualTxns,
+  memberStore,
+  members,
+  methodByAccount,
+  methods,
+  monthLabel,
+  orderRows,
+  orders,
+  payrollPaid,
+  poRows,
+  productOf,
+  products,
+  purchaseOrders,
+  receipts,
+  rebuild,
+  salesPayments,
+  stamps,
+  stockOf,
+  supplierOf,
+  supplierPayments,
+  warehouses,
+  type Allocation,
+  type ExtraEvent,
+} from "./index";
+
+/* ---------- bentuk hasil ---------- */
+export type Actor = { name: string; email: string; role: Role };
+export type Result<T = unknown> = { ok: true; data: T } | { ok: false; status: number; message: string };
+const ok = <T>(data: T): Result<T> => ({ ok: true, data });
+const fail = (status: number, message: string): Result<never> => ({ ok: false, status, message });
+
+/** Apakah peran pelaku punya izin ini (daftar izin bisa diubah di Team & Roles) */
+export const can = (actor: Actor, perm: Permission) => config.permissions[actor.role]?.includes(perm) ?? false;
+
+/* ---------- alat bantu ---------- */
+let seq = 0;
+const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`;
+const stamp = (id: string) => stamps.set(id, nowTime());
+const log = (who: string, text: string, module: ExtraEvent["module"]) => extraEvents.push({ at: nowIso(), who, text, module });
+
+const isDate = (s: unknown): s is string => {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+const isMoney = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e12;
+const isQty = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 1e7;
+const text = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
+const rp = (n: number) => `Rp ${new Intl.NumberFormat("id-ID").format(Math.round(n))}`;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const nextNumber = (prefix: string, floor: number, list: { number: string }[]) =>
+  `${prefix}-${Math.max(floor, ...list.map((o) => parseInt(o.number.replace(/\D/g, ""), 10) || 0)) + 1}`;
+
+/** Gabungkan baris dengan produk yang sama, tolak produk/jumlah/harga yang tidak valid */
+function cleanItems<K extends "price" | "cost">(raw: unknown, priceKey: K): Result<({ productId: string; qty: number } & Record<K, number>)[]> {
+  if (!Array.isArray(raw) || raw.length === 0) return fail(400, "Add at least one product.");
+  const out: ({ productId: string; qty: number } & Record<K, number>)[] = [];
+  for (const r of raw as Record<string, unknown>[]) {
+    const productId = text(r?.productId, 40);
+    const p = productOf(productId);
+    if (!p) return fail(400, "One of the products no longer exists.");
+    if (!isQty(r.qty)) return fail(400, `Enter a whole quantity above 0 for ${p.name}.`);
+    const price = r[priceKey];
+    if (!isMoney(price)) return fail(400, `Enter a valid price for ${p.name}.`);
+    if (out.some((x) => x.productId === productId)) return fail(400, `${p.name} is listed twice. Combine the quantities into one line.`);
+    out.push({ productId, qty: r.qty, [priceKey]: price } as { productId: string; qty: number } & Record<K, number>);
+  }
+  return ok(out);
+}
+
+/* =====================================================================
+   SALES
+   ===================================================================== */
+export function createOrder(actor: Actor, b: Record<string, unknown>): Result<Order> {
+  const customer = customerOf(text(b.customerId, 40));
+  if (!customer) return fail(400, "Choose a customer.");
+  if (!isDate(b.date)) return fail(400, "Pick the order date.");
+  const items = cleanItems(b.items, "price");
+  if (!items.ok) return items;
+  const discount = b.discount === undefined ? 0 : b.discount;
+  const subtotal = items.data.reduce((s, i) => s + i.qty * i.price, 0);
+  if (!isMoney(discount) || discount > subtotal) return fail(400, "The discount can’t be more than the order total.");
+
+  // tanpa izin "kelola order", order baru selalu berstatus draft
+  const confirm = b.confirm === true && can(actor, "sales:manage");
+  const order: Order = {
+    id: newId("o"),
+    number: nextNumber("SO", 1000, orders),
+    customerId: customer.id,
+    date: b.date,
+    dueDate: addDays(b.date, customer.termDays),
+    status: confirm ? "confirmed" : "draft",
+    items: items.data,
+    discount,
+    note: text(b.note, 300),
+    createdBy: actor.name,
+  };
+  orders.unshift(order);
+  stamp(order.id);
+  rebuild();
+  return ok(order);
+}
+
+/** Ambil stok untuk order yang dikirim: gudang utama dulu, sisanya dari gudang lain */
+function takeStock(order: Order): Result<Allocation[]> {
+  const walk = customerOf(order.customerId)?.termDays === 0;
+  const preferred = walk ? "store" : "main";
+  const order_ = [preferred, ...warehouses.map((w) => w.id).filter((id) => id !== preferred)];
+  const plan: Allocation[] = [];
+  for (const i of order.items) {
+    const p = productOf(i.productId);
+    if (!p) return fail(409, "A product on this order no longer exists.");
+    if (stockOf(p) < i.qty) return fail(409, `Not enough stock for ${p.name}: ${stockOf(p)} in stock, ${i.qty} needed. Receive stock first.`);
+    let need = i.qty;
+    for (const w of order_) {
+      const take = Math.min(need, p.stock[w] ?? 0);
+      if (take > 0) plan.push({ productId: p.id, warehouseId: w, qty: take });
+      need -= take;
+      if (need === 0) break;
+    }
+  }
+  for (const a of plan) {
+    const p = productOf(a.productId)!;
+    p.stock[a.warehouseId] = (p.stock[a.warehouseId] ?? 0) - a.qty;
+  }
+  return ok(plan);
+}
+
+function returnStock(order: Order) {
+  const walk = customerOf(order.customerId)?.termDays === 0;
+  const plan = allocations.get(order.id) ?? order.items.map((i) => ({ productId: i.productId, warehouseId: walk ? "store" : "main", qty: i.qty }));
+  for (const a of plan) {
+    const p = productOf(a.productId);
+    if (p) p.stock[a.warehouseId] = (p.stock[a.warehouseId] ?? 0) + a.qty;
+  }
+  allocations.delete(order.id);
+}
+
+const orderFlow: Partial<Record<OrderStatus, OrderStatus>> = { draft: "confirmed", confirmed: "shipped", shipped: "completed" };
+
+export function setOrderStatus(actor: Actor, id: string, to: unknown): Result<Order> {
+  const order = orders.find((o) => o.id === id);
+  if (!order) return fail(404, "Order not found.");
+  const row = orderRows.find((r) => r.order.id === id)!;
+
+  if (to === "cancelled") {
+    if (order.status === "completed" || order.status === "cancelled") return fail(409, `A ${order.status} order can’t be cancelled.`);
+    if (row.paid > 0) return fail(409, `${order.number} already has payments (${rp(row.paid)}). It can’t be cancelled.`);
+    if (order.status === "shipped") returnStock(order);
+    order.status = "cancelled";
+  } else if (typeof to === "string" && orderFlow[order.status] === to) {
+    if (to === "shipped") {
+      const taken = takeStock(order);
+      if (!taken.ok) return taken;
+      allocations.set(order.id, taken.data);
+    }
+    order.status = to as OrderStatus;
+  } else {
+    return fail(409, `${order.number} can’t go from ${order.status} to ${String(to)}.`);
+  }
+  rebuild();
+  return ok(order);
+}
+
+export type PayInput = { date?: unknown; amount?: unknown; method?: unknown; accountId?: unknown; ref?: unknown };
+
+/** Terima pembayaran: dipakai Sales (pilih metode) dan Finance (pilih rekening) */
+export function recordOrderPayment(actor: Actor, orderId: string, b: PayInput): Result<Payment> {
+  const row = orderRows.find((r) => r.order.id === orderId);
+  if (!row) return fail(404, "Order not found.");
+  if (!isBooked(row.order.status)) return fail(409, "Only confirmed orders can be paid.");
+  if (!isDate(b.date)) return fail(400, "Pick the payment date.");
+  if (typeof b.amount !== "number" || !Number.isFinite(b.amount) || b.amount <= 0) return fail(400, "Enter an amount above 0.");
+  if (b.amount > row.balance) return fail(400, `The amount can’t be more than the balance (${rp(row.balance)}).`);
+
+  let method: PayMethod;
+  let accountId: string | undefined;
+  if (b.accountId !== undefined) {
+    accountId = text(b.accountId, 20);
+    if (!accounts.some((a) => a.id === accountId)) return fail(400, "Choose an account.");
+    method = methodByAccount[accountId] ?? "transfer";
+  } else if (methods.some((m) => m.value === b.method)) {
+    method = b.method as PayMethod;
+  } else return fail(400, "Choose a payment method.");
+
+  const pay: Payment = { id: newId("pay"), orderId, date: b.date, amount: Math.round(b.amount), method, ref: text(b.ref, 60), by: actor.name, ...(accountId ? { accountId } : {}) };
+  salesPayments.unshift(pay);
+  stamp(pay.id);
+  rebuild();
+  return ok(pay);
+}
+
+/* =====================================================================
+   PURCHASING
+   ===================================================================== */
+export function createPurchaseOrder(actor: Actor, b: Record<string, unknown>): Result<PurchaseOrder> {
+  const supplier = supplierOf(text(b.supplierId, 40));
+  if (!supplier) return fail(400, "Choose a supplier.");
+  if (!isDate(b.date)) return fail(400, "Pick the order date.");
+  if (!isDate(b.expectedDate) || b.expectedDate < b.date) return fail(400, "The expected date can’t be before the order date.");
+  const items = cleanItems(b.items, "cost");
+  if (!items.ok) return items;
+  const discount = b.discount === undefined ? 0 : b.discount;
+  const subtotal = items.data.reduce((s, i) => s + i.qty * i.cost, 0);
+  if (!isMoney(discount) || discount > subtotal) return fail(400, "The discount can’t be more than the order total.");
+
+  const place = b.place === true && can(actor, "purchasing:manage");
+  const po: PurchaseOrder = {
+    id: newId("po"),
+    number: nextNumber("PO", 2000, purchaseOrders),
+    supplierId: supplier.id,
+    date: b.date,
+    expectedDate: b.expectedDate,
+    dueDate: addDays(b.date, supplier.termDays),
+    status: place ? "ordered" : "draft",
+    items: items.data,
+    discount,
+    note: text(b.note, 300),
+    createdBy: actor.name,
+  };
+  purchaseOrders.unshift(po);
+  stamp(po.id);
+  rebuild();
+  return ok(po);
+}
+
+const receivedOf = (poId: string) => {
+  const m = new Map<string, number>();
+  for (const r of receipts) if (r.poId === poId) for (const l of r.lines) m.set(l.productId, (m.get(l.productId) ?? 0) + l.qty);
+  return m;
+};
+
+export function setPurchaseStatus(actor: Actor, id: string, to: unknown): Result<PurchaseOrder> {
+  const po = purchaseOrders.find((o) => o.id === id);
+  if (!po) return fail(404, "Purchase order not found.");
+  const row = poRows.find((r) => r.po.id === id)!;
+  if (to === "ordered") {
+    if (po.status !== "draft") return fail(409, `${po.number} is already ${po.status}.`);
+    po.status = "ordered";
+  } else if (to === "cancelled") {
+    if (po.status !== "draft" && po.status !== "ordered") return fail(409, `A ${po.status} order can’t be cancelled.`);
+    if (receivedOf(id).size > 0) return fail(409, `${po.number} already has goods received. It can’t be cancelled.`);
+    if (row.paid > 0) return fail(409, `${po.number} already has payments (${rp(row.paid)}). It can’t be cancelled.`);
+    po.status = "cancelled";
+  } else return fail(409, `${po.number} can’t go from ${po.status} to ${String(to)}.`);
+  rebuild();
+  return ok(po);
+}
+
+export function receiveGoods(actor: Actor, poId: string, b: Record<string, unknown>): Result<{ receipt: Receipt; complete: boolean }> {
+  const po = purchaseOrders.find((o) => o.id === poId);
+  if (!po) return fail(404, "Purchase order not found.");
+  if (po.status !== "ordered") return fail(409, po.status === "received" ? `${po.number} is already fully received.` : `${po.number} must be placed before goods can be received.`);
+  if (!isDate(b.date)) return fail(400, "Pick the receiving date.");
+  const wh = warehouses.find((w) => w.id === text(b.warehouseId, 40));
+  if (!wh) return fail(400, "Choose a warehouse.");
+
+  const got = receivedOf(poId);
+  const lines: { productId: string; qty: number }[] = [];
+  for (const l of (Array.isArray(b.lines) ? b.lines : []) as Record<string, unknown>[]) {
+    if (l?.qty === 0) continue;
+    const item = po.items.find((i) => i.productId === l?.productId);
+    if (!item) return fail(400, "A product isn’t on this order.");
+    if (!isQty(l.qty)) return fail(400, "Enter whole quantities.");
+    const left = item.qty - (got.get(item.productId) ?? 0);
+    if (l.qty > left) return fail(400, `${productOf(item.productId)?.name ?? "Item"}: only ${left} left to receive.`);
+    if (lines.some((x) => x.productId === item.productId)) return fail(400, "A product is listed twice.");
+    lines.push({ productId: item.productId, qty: l.qty });
+  }
+  if (lines.length === 0) return fail(400, "Enter the quantity received for at least one product.");
+
+  const receipt: Receipt = { id: newId("r"), poId, date: b.date, warehouseId: wh.id, by: actor.name, lines };
+  receipts.unshift(receipt);
+  stamp(receipt.id);
+  for (const l of lines) {
+    const p = productOf(l.productId)!;
+    p.stock[wh.id] = (p.stock[wh.id] ?? 0) + l.qty; // stok masuk
+    got.set(l.productId, (got.get(l.productId) ?? 0) + l.qty);
+  }
+  const complete = po.items.every((i) => (got.get(i.productId) ?? 0) >= i.qty);
+  if (complete) po.status = "received";
+  rebuild();
+  return ok({ receipt, complete });
+}
+
+export function recordPoPayment(actor: Actor, poId: string, b: PayInput): Result<SupplierPayment> {
+  const row = poRows.find((r) => r.po.id === poId);
+  if (!row) return fail(404, "Purchase order not found.");
+  if (!isOpenBill(row.po.status)) return fail(409, "Only placed purchase orders can be paid.");
+  if (!isDate(b.date)) return fail(400, "Pick the payment date.");
+  if (typeof b.amount !== "number" || !Number.isFinite(b.amount) || b.amount <= 0) return fail(400, "Enter an amount above 0.");
+  if (b.amount > row.balance) return fail(400, `The amount can’t be more than the balance (${rp(row.balance)}).`);
+
+  let method: PayMethod;
+  let accountId: string | undefined;
+  if (b.accountId !== undefined) {
+    accountId = text(b.accountId, 20);
+    if (!accounts.some((a) => a.id === accountId)) return fail(400, "Choose an account.");
+    method = methodByAccount[accountId] ?? "transfer";
+  } else if (methods.some((m) => m.value === b.method)) {
+    method = b.method as PayMethod;
+  } else return fail(400, "Choose a payment method.");
+
+  const pay: SupplierPayment = { id: newId("pay"), poId, date: b.date, amount: Math.round(b.amount), method, ref: text(b.ref, 60), by: actor.name, ...(accountId ? { accountId } : {}) };
+  supplierPayments.unshift(pay);
+  stamp(pay.id);
+  rebuild();
+  return ok(pay);
+}
+
+/* =====================================================================
+   FINANCE
+   ===================================================================== */
+/** Catat pembayaran invoice (uang masuk) atau bill (uang keluar) dari halaman Finance */
+export function recordDocPayment(actor: Actor, b: Record<string, unknown>): Result<unknown> {
+  const docId = text(b.docId, 80);
+  const input: PayInput = { date: b.date, amount: b.amount, accountId: b.accountId, ref: b.ref };
+  if (docId.startsWith("inv-")) return recordOrderPayment(actor, docId.slice(4), input);
+  if (docId.startsWith("bill-")) return recordPoPayment(actor, docId.slice(5), input);
+  return fail(404, "Invoice or bill not found.");
+}
+
+export function addTransaction(actor: Actor, b: Record<string, unknown>) {
+  if (b.type !== "in" && b.type !== "out") return fail(400, "Choose money in or money out.");
+  if (!accounts.some((a) => a.id === b.accountId)) return fail(400, "Choose an account.");
+  if (!isDate(b.date)) return fail(400, "Pick the date.");
+  if (typeof b.amount !== "number" || !Number.isFinite(b.amount) || b.amount <= 0) return fail(400, "Enter an amount above 0.");
+  const category = text(b.category, 60);
+  if (!seedFin.categories[b.type].includes(category)) return fail(400, "Choose a category.");
+  const txn: Txn = { id: newId("t"), date: b.date, accountId: b.accountId as string, type: b.type, amount: Math.round(b.amount), category, note: text(b.note, 200), by: actor.name };
+  manualTxns.unshift(txn);
+  stamp(txn.id);
+  log(actor.name, `recorded ${b.type === "in" ? "money in" : "money out"} of ${rp(txn.amount)} (${category})`, "finance");
+  rebuild();
+  return ok(txn);
+}
+
+/* =====================================================================
+   INVENTORY
+   ===================================================================== */
+function cleanProduct(b: Record<string, unknown>, selfId?: string): Result<Omit<Product, "id" | "stock">> {
+  const name = text(b.name, 80);
+  const sku = text(b.sku, 30).toUpperCase();
+  if (!name) return fail(400, "Enter the product name.");
+  if (!sku) return fail(400, "Enter a SKU.");
+  if (products.some((p) => p.id !== selfId && p.sku.toLowerCase() === sku.toLowerCase())) return fail(409, `The SKU ${sku} is already used by another product.`);
+  if (!seedInv.categories.includes(text(b.category, 40))) return fail(400, "Choose a category.");
+  if (!seedInv.units.includes(text(b.unit, 20))) return fail(400, "Choose a unit.");
+  if (!isMoney(b.cost) || !isMoney(b.price)) return fail(400, "Cost and price can’t be negative.");
+  if (typeof b.min !== "number" || !Number.isInteger(b.min) || b.min < 0) return fail(400, "The minimum stock must be a whole number, 0 or more.");
+  return ok({ name, sku, category: text(b.category, 40), unit: text(b.unit, 20), cost: b.cost, price: b.price, min: b.min, active: b.active !== false });
+}
+
+export function createProduct(actor: Actor, b: Record<string, unknown>): Result<Product> {
+  const c = cleanProduct(b);
+  if (!c.ok) return c;
+  const opening = b.opening === undefined ? 0 : b.opening;
+  if (typeof opening !== "number" || !Number.isInteger(opening) || opening < 0) return fail(400, "The opening stock must be a whole number, 0 or more.");
+  const main = warehouses[0]!.id;
+  const n = Math.max(0, ...products.map((p) => parseInt(p.id.replace(/\D/g, ""), 10) || 0)) + 1;
+  const product: Product = { id: `p${n}`, ...c.data, stock: { [main]: opening } };
+  products.unshift(product);
+  if (opening > 0) {
+    const t = nowTime();
+    manualMovements.unshift({ id: newId("m"), at: `${TODAY}T${t}`, date: prettyStamp(TODAY, t), productId: product.id, product: product.name, type: "in", qty: opening, warehouseId: main, ref: "Opening stock", by: actor.name });
+    stamp(`mv-${product.id}`);
+  }
+  log(actor.name, `added product ${product.name}`, "inventory");
+  rebuild();
+  return ok(product);
+}
+
+export function updateProduct(actor: Actor, id: string, b: Record<string, unknown>): Result<Product> {
+  const product = products.find((p) => p.id === id);
+  if (!product) return fail(404, "Product not found.");
+  const c = cleanProduct(b, id);
+  if (!c.ok) return c;
+  Object.assign(product, c.data); // stok tidak diubah dari sini (pakai penyesuaian stok)
+  rebuild();
+  return ok(product);
+}
+
+export function adjustStock(actor: Actor, b: Record<string, unknown>) {
+  const p = productOf(text(b.productId, 40));
+  if (!p) return fail(404, "Product not found.");
+  const wh = warehouses.find((w) => w.id === b.warehouseId);
+  if (!wh) return fail(400, "Choose a warehouse.");
+  const type = b.type as MovementType;
+  if (type !== "in" && type !== "out" && type !== "adjust") return fail(400, "Choose stock in, stock out, or a count.");
+  const qty = b.qty;
+  if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 0 || qty > 1e7 || (type !== "adjust" && qty === 0)) return fail(400, type === "adjust" ? "Enter the counted quantity (0 or more)." : "Enter a whole quantity above 0.");
+
+  const before = p.stock[wh.id] ?? 0;
+  const after = type === "in" ? before + qty : type === "out" ? before - qty : qty;
+  if (after < 0) return fail(409, `Only ${before} ${p.unit} of ${p.name} in ${wh.name}. You can’t take out ${qty}.`);
+  p.stock[wh.id] = after;
+
+  const t = nowTime();
+  const movement = { id: newId("m"), at: `${TODAY}T${t}`, date: prettyStamp(TODAY, t), productId: p.id, product: p.name, type, qty: after - before, warehouseId: wh.id, ref: text(b.note, 120) || (type === "adjust" ? "Stock count" : "Manual entry"), by: actor.name };
+  manualMovements.unshift(movement);
+  rebuild();
+  return ok({ product: p, movement });
+}
+
+/* =====================================================================
+   HR
+   ===================================================================== */
+const DEPARTMENTS = ["Management", "Operations", "Sales", "Finance", "Warehouse", "Store"];
+
+function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Employee): Result<Omit<Employee, "id">> {
+  const name = text(b.name, 80);
+  const position = text(b.position, 80);
+  const email = text(b.email, 120).toLowerCase();
+  if (!name) return fail(400, "Enter the employee’s name.");
+  if (!position) return fail(400, "Enter a job title.");
+  if (email && !EMAIL_RE.test(email)) return fail(400, "Enter a valid email address.");
+  if (email && employees.some((e) => e.id !== current?.id && e.email.toLowerCase() === email)) return fail(409, "Another employee already uses this email.");
+  if (!isDate(b.joined)) return fail(400, "Pick the join date.");
+  if (!DEPARTMENTS.includes(text(b.department, 40))) return fail(400, "Choose a department.");
+  const status = b.status as EmpStatus;
+  if (status !== "active" && status !== "inactive") return fail(400, "Choose a status.");
+  const phone = text(b.phone, 30);
+  if (phone && !/^\+?[\d\s()-]{6,20}$/.test(phone)) return fail(400, "Enter a valid phone number.");
+
+  // gaji hanya boleh diubah oleh yang punya izin payroll; selain itu nilai lama dipertahankan
+  let baseSalary = current?.baseSalary ?? 0;
+  let allowance = current?.allowance ?? 0;
+  if (can(actor, "hr:payroll")) {
+    if (!isMoney(b.baseSalary) || !isMoney(b.allowance)) return fail(400, "Salary and allowance can’t be negative.");
+    baseSalary = b.baseSalary;
+    allowance = b.allowance;
+  }
+  return ok({ name, position, department: text(b.department, 40), status, phone, email, joined: b.joined, baseSalary, allowance });
+}
+
+export function createEmployee(actor: Actor, b: Record<string, unknown>): Result<Employee> {
+  const c = cleanEmployee(actor, b);
+  if (!c.ok) return c;
+  const n = Math.max(0, ...employees.map((e) => parseInt(e.id.replace(/\D/g, ""), 10) || 0)) + 1;
+  const emp: Employee = { id: `e${n}`, ...c.data };
+  employees.unshift(emp);
+  log(actor.name, `added employee ${emp.name}`, "hr");
+  rebuild();
+  return ok(emp);
+}
+
+export function updateEmployee(actor: Actor, id: string, b: Record<string, unknown>): Result<Employee> {
+  const emp = employees.find((e) => e.id === id);
+  if (!emp) return fail(404, "Employee not found.");
+  const c = cleanEmployee(actor, b, emp);
+  if (!c.ok) return c;
+  Object.assign(emp, c.data);
+  rebuild();
+  return ok(emp);
+}
+
+export function requestLeave(actor: Actor, b: Record<string, unknown>): Result<LeaveRequest> {
+  const emp = employees.find((e) => e.id === b.employeeId);
+  if (!emp) return fail(400, "Choose an employee.");
+  if (emp.status !== "active") return fail(409, `${emp.name} is inactive.`);
+  const type = b.type as LeaveType;
+  if (!["annual", "sick", "unpaid", "other"].includes(type)) return fail(400, "Choose a leave type.");
+  if (!isDate(b.from) || !isDate(b.to)) return fail(400, "Pick the first and last day of leave.");
+  if (b.to < b.from) return fail(400, "The last day can’t be before the first day.");
+  const days = weekdaysBetween(b.from, b.to);
+  if (days === 0) return fail(400, "These dates fall on a weekend. Pick working days.");
+
+  const overlap = leaves.find((l) => l.employeeId === emp.id && l.status !== "rejected" && l.from <= (b.to as string) && l.to >= (b.from as string));
+  if (overlap) return fail(409, `${emp.name} already has a ${overlap.status} leave request that overlaps these dates.`);
+  if (type === "annual") {
+    const year = TODAY.slice(0, 4);
+    const used = leaves.filter((l) => l.employeeId === emp.id && l.type === "annual" && l.status === "approved" && l.from.startsWith(year)).reduce((s, l) => s + weekdaysBetween(l.from, l.to), 0);
+    const left = Math.max(12 - used, 0);
+    if (days > left) return fail(409, `Only ${left} annual leave day${left === 1 ? "" : "s"} left this year.`);
+  }
+  const leave: LeaveRequest = { id: newId("l"), employeeId: emp.id, type, from: b.from, to: b.to, reason: text(b.reason, 200), status: "pending", requestedOn: TODAY };
+  leaves.unshift(leave);
+  stamp(leave.id);
+  rebuild();
+  return ok(leave);
+}
+
+export function decideLeave(actor: Actor, id: string, status: unknown): Result<LeaveRequest> {
+  const leave = leaves.find((l) => l.id === id);
+  if (!leave) return fail(404, "Leave request not found.");
+  if (status !== "approved" && status !== "rejected") return fail(400, "Choose approve or reject.");
+  if (leave.status !== "pending") return fail(409, `This request was already ${leave.status}.`);
+  leave.status = status;
+  leave.decidedBy = actor.name;
+  rebuild();
+  return ok(leave);
+}
+
+/** Tandai payroll bulan ini lunas. Otomatis mencatat uang keluar "Salaries" di Finance. */
+export function payPayroll(actor: Actor): Result<{ month: string; amount: number }> {
+  const month = TODAY.slice(0, 7);
+  if (payrollPaid[month]) return fail(409, `${monthLabel(month)} payroll is already paid.`);
+  const { net } = payrollTotal(month);
+  if (net <= 0) return fail(409, "There is nothing to pay.");
+  payrollPaid[month] = { date: TODAY, by: actor.name, amount: net };
+  log(actor.name, `paid ${monthLabel(month)} payroll (${rp(net)})`, "hr");
+  rebuild();
+  return ok({ month, amount: net });
+}
+
+/* =====================================================================
+   TEAM & ROLES
+   ===================================================================== */
+const ROLES: Role[] = ["owner", "admin", "manager", "finance", "staff"];
+const isSelf = (actor: Actor, m: Member) => m.email.toLowerCase() === actor.email.toLowerCase();
+
+/** Aturan siapa boleh mengubah siapa (sama dengan TeamView) */
+function blockedFor(actor: Actor, m: Member): string | undefined {
+  if (isSelf(actor, m)) return "This is your own account. Ask another Owner or Admin to change it.";
+  if (m.role === "owner" && !can(actor, "team:roles")) return "Only an Owner can change another Owner.";
+  const activeOwners = memberStore.filter((x) => x.role === "owner" && x.status === "active");
+  if (m.role === "owner" && m.status === "active" && activeOwners.length <= 1) return "This is the only active Owner. Make someone else an Owner first.";
+  return undefined;
+}
+
+export function inviteMember(actor: Actor, b: Record<string, unknown>): Result<Member> {
+  const email = text(b.email, 120).toLowerCase();
+  const role = b.role as Role;
+  if (!EMAIL_RE.test(email)) return fail(400, "Enter a valid email address.");
+  if (!ROLES.includes(role)) return fail(400, "Choose a role.");
+  if (role === "owner" && !can(actor, "team:roles")) return fail(403, "Only an Owner can invite another Owner.");
+  if (memberStore.some((m) => m.email.toLowerCase() === email)) return fail(409, "This email is already on the team.");
+  const n = Math.max(0, ...memberStore.map((m) => parseInt(m.id.replace(/\D/g, ""), 10) || 0)) + 1;
+  const m: Member = { id: `m${n}`, name: text(b.name, 80), email, role, status: "invited", invitedOn: TODAY };
+  memberStore.unshift(m);
+  stamp(m.id);
+  rebuild();
+  return ok(m);
+}
+
+export function changeMember(actor: Actor, id: string, b: Record<string, unknown>): Result<Member> {
+  const m = memberStore.find((x) => x.id === id);
+  if (!m) return fail(404, "Member not found.");
+  const why = blockedFor(actor, m);
+  if (why) return fail(403, why);
+
+  if (b.role !== undefined) {
+    const role = b.role as Role;
+    if (!ROLES.includes(role)) return fail(400, "Choose a role.");
+    if (role === "owner" && !can(actor, "team:roles")) return fail(403, "Only an Owner can make someone an Owner.");
+    m.role = role;
+    log(actor.name, `changed the role of ${m.name || m.email} to ${role}`, "team");
+  }
+  if (b.status !== undefined) {
+    const status = b.status as MemberStatus;
+    if (status !== "active" && status !== "suspended") return fail(400, "Choose active or suspended.");
+    if (m.status === "invited") return fail(409, "An invited member can’t be suspended. Cancel the invite instead.");
+    m.status = status;
+    log(actor.name, `${status === "suspended" ? "suspended" : "reactivated"} ${m.name || m.email}`, "team");
+  }
+  rebuild();
+  return ok(m);
+}
+
+export function removeMember(actor: Actor, id: string): Result<{ id: string }> {
+  const i = memberStore.findIndex((x) => x.id === id);
+  if (i < 0) return fail(404, "Member not found.");
+  const m = memberStore[i]!;
+  const why = blockedFor(actor, m);
+  if (why) return fail(403, why);
+  memberStore.splice(i, 1);
+  log(actor.name, m.status === "invited" ? `cancelled the invite for ${m.email}` : `removed ${m.name || m.email} from the team`, "team");
+  rebuild();
+  return ok({ id });
+}
+
+export function resendInvite(actor: Actor, id: string): Result<Member> {
+  const m = memberStore.find((x) => x.id === id);
+  if (!m) return fail(404, "Member not found.");
+  if (m.status !== "invited") return fail(409, "Only pending invites can be sent again.");
+  m.invitedOn = TODAY;
+  rebuild();
+  return ok(m);
+}
+
+export function savePermissions(actor: Actor, b: Record<string, unknown>) {
+  const input = b.permissions as Record<string, unknown> | undefined;
+  if (!input || typeof input !== "object") return fail(400, "Send the permissions for every role.");
+  const known = new Set<string>([...catalog.flatMap((g) => g.items.map((i) => i.perm as string)), ...ROLES.flatMap((r) => config.permissions[r] as string[])]);
+  const next = {} as Record<Role, Permission[]>;
+  for (const r of ROLES) {
+    const list = input[r];
+    if (!Array.isArray(list) || list.some((p) => typeof p !== "string" || !known.has(p))) return fail(400, `The permissions for ${r} are not valid.`);
+    next[r] = [...new Set(list as Permission[])];
+  }
+  // peran Owner tidak bisa diubah (supaya tidak ada yang terkunci dari aplikasi)
+  next.owner = [...config.permissions.owner];
+  for (const r of ROLES) config.permissions[r] = next[r];
+  log(actor.name, "updated role permissions", "team");
+  rebuild();
+  return ok({ permissions: config.permissions });
+}
+
+/* =====================================================================
+   SETTINGS
+   ===================================================================== */
+export function saveCompany(actor: Actor, b: Record<string, unknown>) {
+  const name = text(b.name, 100);
+  const email = text(b.email, 120);
+  const taxRate = b.taxRate;
+  const prefix = text(b.invoicePrefix, 10).toUpperCase();
+  if (!name) return fail(400, "Enter the business name.");
+  if (email && !EMAIL_RE.test(email)) return fail(400, "Enter a valid business email.");
+  if (typeof taxRate !== "number" || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) return fail(400, "Tax rate must be between 0 and 100.");
+  if (!/^[A-Z0-9-]{1,10}$/.test(prefix)) return fail(400, "Enter an invoice prefix, e.g. INV.");
+  const tz = text(b.timezone, 40);
+  if (!["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"].includes(tz)) return fail(400, "Choose a time zone.");
+  Object.assign(company, { name, address: text(b.address, 200), phone: text(b.phone, 30), email, taxId: text(b.taxId, 40), timezone: tz, taxRate, invoicePrefix: prefix });
+  log(actor.name, "updated company details", "settings");
+  rebuild();
+  return ok({ company });
+}
+
+export function saveTheme(actor: Actor, b: Record<string, unknown>) {
+  const light = themeData.light.find((t) => t.id === b.light);
+  const dark = themeData.dark.find((t) => t.id === b.dark);
+  if (!light || !dark || typeof b.darkMode !== "boolean") return fail(400, "Choose a valid theme.");
+  themeData.selected = { light: light.id, dark: dark.id, darkMode: b.darkMode };
+  log(actor.name, `changed the theme to ${(b.darkMode ? dark : light).name}`, "settings");
+  return ok({ selected: themeData.selected });
+}
+
+/* =====================================================================
+   AKUN SENDIRI (Profile, Notifications)
+   ===================================================================== */
+export type UserPrefs = {
+  phone: string;
+  title: string;
+  language: string;
+  timezone: string;
+  notify: Record<string, boolean>;
+  notifications: Record<string, { inApp: boolean; email: boolean }>;
+};
+const userPrefs = new Map<string, Partial<UserPrefs>>();
+const keyOf = (email: string) => email.toLowerCase();
+
+export function getMe(actor: Actor) {
+  const e = employees.find((x) => x.email.toLowerCase() === keyOf(actor.email));
+  const saved = userPrefs.get(keyOf(actor.email)) ?? {};
+  return {
+    name: members.find((m) => m.email.toLowerCase() === keyOf(actor.email))?.name ?? actor.name,
+    phone: saved.phone ?? e?.phone ?? "",
+    title: saved.title ?? e?.position ?? "",
+    language: saved.language,
+    timezone: saved.timezone,
+    notify: saved.notify,
+    notifications: saved.notifications,
+  };
+}
+
+export function saveProfile(actor: Actor, b: Record<string, unknown>) {
+  const name = text(b.name, 80);
+  const phone = text(b.phone, 30);
+  if (!name) return fail(400, "Enter your name.");
+  if (phone && !/^\+?[\d\s()-]{8,18}$/.test(phone)) return fail(400, "Enter a valid phone number, for example 0812-3456-7890.");
+  const k = keyOf(actor.email);
+  // nama yang sama dipakai di HR dan Team, jadi diubah di keduanya
+  const emp = employees.find((x) => x.email.toLowerCase() === k);
+  if (emp) emp.name = name;
+  const m = memberStore.find((x) => x.email.toLowerCase() === k);
+  if (m) m.name = name;
+  userPrefs.set(k, { ...userPrefs.get(k), phone, title: text(b.title, 80) });
+  log(name, "updated their profile", "account");
+  rebuild();
+  return ok(getMe({ ...actor, name }));
+}
+
+export function savePreferences(actor: Actor, b: Record<string, unknown>) {
+  const language = text(b.language, 5);
+  const timezone = text(b.timezone, 40);
+  if (!["en", "id"].includes(language)) return fail(400, "Choose a language.");
+  if (!["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"].includes(timezone)) return fail(400, "Choose a time zone.");
+  const notify: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries((b.notify ?? {}) as Record<string, unknown>)) if (typeof v === "boolean") notify[k] = v;
+  userPrefs.set(keyOf(actor.email), { ...userPrefs.get(keyOf(actor.email)), language, timezone, notify });
+  return ok(getMe(actor));
+}
+
+export function saveNotificationPrefs(actor: Actor, b: Record<string, unknown>) {
+  const prefs: Record<string, { inApp: boolean; email: boolean }> = {};
+  for (const [k, v] of Object.entries((b.prefs ?? {}) as Record<string, { inApp?: unknown; email?: unknown }>)) {
+    if (typeof v?.inApp === "boolean" && typeof v?.email === "boolean") prefs[k] = { inApp: v.inApp, email: v.email };
+  }
+  userPrefs.set(keyOf(actor.email), { ...userPrefs.get(keyOf(actor.email)), notifications: prefs });
+  return ok(getMe(actor));
+}
+
+export function changePassword(actor: Actor, b: Record<string, unknown>) {
+  const current = typeof b.current === "string" ? b.current : "";
+  const next = typeof b.next === "string" ? b.next : "";
+  const k = keyOf(actor.email);
+  if (passwords[k] === undefined) return fail(403, "This account has no password to change.");
+  if (current !== passwords[k]) return fail(400, "Your current password is not correct.");
+  if (next.length < 8 || next.length > 100 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) return fail(400, "The new password needs at least 8 characters, with a letter and a number.");
+  if (next === current) return fail(400, "The new password must be different from the current one.");
+  passwords[k] = next;
+  log(actor.name, "changed their password", "account");
+  return ok({ changed: true });
+}
