@@ -1,12 +1,10 @@
+// app/dashboard/layout.tsx
+import { Suspense } from "react";
 import AppShell from "@/components/dashboard/AppShell";
 import type { ShellConfig } from "@/components/dashboard/types";
 import { fetchDashboard } from "@/lib/api";
 
-/* Layout ini membungkus semua halaman di app/dashboard/*, jadi sidebar tidak
-   dimuat ulang saat pindah halaman. Sidebar, topbar, dan izin per peran
-   diambil dari backend (GET /api/dashboard/config; sumbernya
-   src/data/dashboard/config.ts di folder backend). */
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+async function ShellWithConfig({ children }: { children: React.ReactNode }) {
   let config: ShellConfig;
   try {
     config = await fetchDashboard<ShellConfig>("config");
@@ -24,10 +22,32 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           >
             Try again
           </a>
-          {process.env.NODE_ENV !== "production" && e instanceof Error && <p className="mt-6 break-words text-xs text-[#5d4a52]/70">{e.message}</p>}
+          {process.env.NODE_ENV !== "production" && e instanceof Error && (
+            <p className="mt-6 break-words text-xs text-[#5d4a52]/70">{e.message}</p>
+          )}
         </div>
       </div>
     );
   }
   return <AppShell config={config}>{children}</AppShell>;
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<ShellSkeleton />}>
+      <ShellWithConfig>{children}</ShellWithConfig>
+    </Suspense>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div className="flex min-h-[100svh] animate-pulse">
+      <div className="hidden w-64 bg-muted md:block" />
+      <div className="flex-1 space-y-4 p-6">
+        <div className="h-12 rounded bg-muted" />
+        <div className="h-64 rounded bg-muted" />
+      </div>
+    </div>
+  );
 }
