@@ -1,3 +1,4 @@
+import { buildNotifications } from "../../store/events";
 import type { ShellConfig } from "../../types/dashboard/shell";
 
 /* =====================================================================
@@ -74,9 +75,6 @@ export const config: ShellConfig = {
     { label: "Settings", href: "/dashboard/settings", icon: "settings", perm: "settings:view", ready: true },
   ],
 
-  notifications: [
-    { text: "Invoice INV-2188 is 5 days overdue", time: "10 min ago" },
-    { text: "Gula Aren 1kg is below minimum stock", time: "1 hour ago" },
-    { text: "New order SO-1044 from Toko Sinar Jaya", time: "2 hours ago" },
-  ],
+  // Dihitung dari data nyata: invoice paling lama telat, stok paling kritis, dan order terbaru
+  notifications: buildNotifications(),
 };
