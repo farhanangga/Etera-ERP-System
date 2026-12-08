@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createHash, timingSafeEqual } from "crypto";
 import { company, members } from "../store";
+import { passwords } from "../store/credentials";
 
 const router = Router();
 
@@ -15,29 +16,19 @@ type Account = {
 /* =====================================================================
    AKUN LOGIN (demo). Nama, peran, dan perusahaan TIDAK ditulis di sini: diambil
    dari data anggota tim (src/store), yang namanya mengikuti data karyawan (HR).
-   Di sini hanya ada password demo per email. Hanya anggota berstatus "active"
-   yang punya password di bawah yang bisa login.
+   Password demo ada di src/store/credentials.ts. Hanya anggota berstatus "active"
+   yang punya password di sana yang bisa login. Daftar akun dibaca saat login, jadi
+   perubahan peran, status (suspend), nama, dan password langsung berlaku.
    Password TIDAK pernah dikirim ke browser: hanya name, email, role, dan company
    yang dikembalikan saat login berhasil. Untuk produksi, pindahkan ke database dan
    simpan password dalam bentuk hash (bcrypt/argon2), bukan teks biasa.
    ===================================================================== */
-const DEMO_PASSWORDS: Record<string, string> = {
-  "owner@etera.app": "Etera123",
-  "admin@etera.app": "Etera123",
-  "manager@etera.app": "Etera123",
-  "finance@etera.app": "Etera123",
-  "staff@etera.app": "Etera123",
+const findAccount = (email: string): Account | undefined => {
+  const m = members.find((x) => x.status === "active" && x.email.toLowerCase() === email);
+  const password = passwords[email];
+  if (!m || password === undefined) return undefined;
+  return { name: m.name, email: m.email, password, role: m.role.charAt(0).toUpperCase() + m.role.slice(1), company: company.name };
 };
-
-const accounts: Account[] = members
-  .filter((m) => m.status === "active" && DEMO_PASSWORDS[m.email])
-  .map((m) => ({
-    name: m.name,
-    email: m.email,
-    password: DEMO_PASSWORDS[m.email]!,
-    role: m.role.charAt(0).toUpperCase() + m.role.slice(1),
-    company: company.name,
-  }));
 
 /* Batas percobaan gagal per email (disimpan di memori server) */
 const MAX_ATTEMPTS = 5;
@@ -90,7 +81,7 @@ router.post("/", (req, res) => {
     });
   }
 
-  const account = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
+  const account = findAccount(cleanEmail);
   // selalu jalankan perbandingan agar waktu respons tidak membocorkan apakah email terdaftar
   const passwordOk = sameText(password, account?.password ?? "\u0000");
 
