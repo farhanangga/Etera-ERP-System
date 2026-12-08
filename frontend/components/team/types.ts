@@ -19,7 +19,7 @@ export type TeamData = {
   pageSize: number;
   roles: Role[]; // urutan kolom, dari akses terluas
   roleInfo: Record<Role, { label: string; description: string }>;
-  permissions: Record<Role, Permission[]>; // dari lib/dashboard-config.ts
+  permissions: Record<Role, Permission[]>; // dari GET /api/dashboard/config (backend)
   catalog: PermGroup[];
   members: Member[];
 };

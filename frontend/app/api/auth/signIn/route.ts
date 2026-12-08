@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+/* Perantara antara form Sign In (browser) dan backend.
+   API_SECRET_KEY hanya dibaca di server, jadi tidak pernah sampai ke browser. */
+
 export async function POST(req: Request) {
   const apiUrl = process.env.API_URL || "http://localhost:3001";
   const apiKey = process.env.API_SECRET_KEY;
