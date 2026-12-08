@@ -6,17 +6,17 @@ import type { PurchasingData } from "../../types/dashboard/purchasing";
 import seed from "../../store/seed/purchasing";
 import { TODAY, methods, products, purchaseOrders, receipts, stockOf, supplierPayments, suppliers, taxRate, warehouses } from "../../store";
 
-const data: PurchasingData = {
-  today: TODAY,
-  taxRate,
-  pageSize: seed.pageSize,
-  methods,
-  warehouses,
-  suppliers,
-  products: products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit, cost: p.cost, stock: stockOf(p), min: p.min })),
-  orders: purchaseOrders,
-  receipts,
-  payments: supplierPayments,
-};
-
-export default data;
+export default function build(): PurchasingData {
+  return {
+    today: TODAY,
+    taxRate,
+    pageSize: seed.pageSize,
+    methods,
+    warehouses,
+    suppliers,
+    products: products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit, cost: p.cost, stock: stockOf(p), min: p.min })),
+    orders: purchaseOrders,
+    receipts,
+    payments: supplierPayments,
+  };
+}

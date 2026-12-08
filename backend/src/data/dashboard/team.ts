@@ -2,7 +2,7 @@
    (team/page.tsx); tipe datanya ada di src/types/dashboard/. */
 import type { PermGroup, TeamData } from "../../types/dashboard/team";
 import { config } from "./config";
-import { members } from "../../store";
+import { TODAY, members } from "../../store";
 
 /* =====================================================================
    DATA HALAMAN TEAM & ROLES (statis) — atur semuanya di sini.
@@ -14,13 +14,12 @@ import { members } from "../../store";
    Aturan keamanan di halaman: tidak bisa mengubah akun sendiri, Admin tidak
    bisa mengubah atau mengangkat Owner, dan Owner aktif terakhir tidak bisa
    diturunkan, disuspend, atau dihapus.
-   Catatan: hanya untuk prototipe. Perubahan tidak tersimpan (hilang saat
-   halaman dimuat ulang), dan perubahan izin belum memengaruhi aplikasi.
-   Untuk produksi, simpan lewat API dan terapkan aturan yang sama di server.
+   Perubahan anggota dan izin disimpan di memori server (store/actions.ts) dan
+   langsung dipakai sidebar dan semua halaman lewat GET /api/dashboard/config.
    ===================================================================== */
 
 // Setiap izin di tipe `Permission` harus ada di daftar ini supaya muncul di tabel.
-const catalog: PermGroup[] = [
+export const catalog: PermGroup[] = [
   {
     group: "Dashboard",
     items: [
@@ -96,14 +95,14 @@ const catalog: PermGroup[] = [
 
 // Anggota tim dibaca dari src/store (seed: store/seed/members.ts). Nama mengikuti data karyawan (HR)
 // bila emailnya sama, jadi tidak pernah berbeda dengan halaman HR.
-const data: TeamData = {
-  today: "2026-11-27", // dianggap "hari ini"
-  pageSize: 8,
-  roles: ["owner", "admin", "manager", "finance", "staff"],
-  roleInfo: config.roleInfo,
-  permissions: config.permissions,
-  catalog,
-  members,
-};
-
-export default data;
+export default function build(): TeamData {
+  return {
+    today: TODAY,
+    pageSize: 8,
+    roles: ["owner", "admin", "manager", "finance", "staff"],
+    roleInfo: config.roleInfo,
+    permissions: config.permissions,
+    catalog,
+    members,
+  };
+}

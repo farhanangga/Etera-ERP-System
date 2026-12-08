@@ -6,13 +6,13 @@ import type { InventoryData } from "../../types/dashboard/inventory";
 import seed from "../../store/seed/inventory";
 import { products, recentMovements, warehouses } from "../../store";
 
-const data: InventoryData = {
-  pageSize: seed.pageSize,
-  categories: seed.categories,
-  units: seed.units,
-  warehouses,
-  products,
-  movements: recentMovements,
-};
-
-export default data;
+export default function build(): InventoryData {
+  return {
+    pageSize: seed.pageSize,
+    categories: seed.categories,
+    units: seed.units,
+    warehouses,
+    products,
+    movements: recentMovements,
+  };
+}

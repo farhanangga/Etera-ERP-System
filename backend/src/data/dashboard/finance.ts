@@ -8,13 +8,13 @@ import type { FinanceData } from "../../types/dashboard/finance";
 import seed from "../../store/seed/finance";
 import { TODAY, accounts, bills, invoices, txns } from "../../store";
 
-const data: FinanceData = {
-  today: TODAY,
-  pageSize: seed.pageSize,
-  accounts,
-  categories: seed.categories,
-  docs: [...invoices, ...bills],
-  txns,
-};
-
-export default data;
+export default function build(): FinanceData {
+  return {
+    today: TODAY,
+    pageSize: seed.pageSize,
+    accounts,
+    categories: seed.categories,
+    docs: [...invoices, ...bills],
+    txns,
+  };
+}

@@ -76,5 +76,7 @@ export const config: ShellConfig = {
   ],
 
   // Dihitung dari data nyata: invoice paling lama telat, stok paling kritis, dan order terbaru
-  notifications: buildNotifications(),
+  get notifications() {
+    return buildNotifications();
+  },
 };

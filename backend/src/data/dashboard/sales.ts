@@ -12,15 +12,15 @@ import type { SalesData } from "../../types/dashboard/sales";
 import seed from "../../store/seed/sales";
 import { TODAY, customers, methods, orders, products, salesPayments, stockOf, taxRate } from "../../store";
 
-const data: SalesData = {
-  today: TODAY,
-  taxRate,
-  pageSize: seed.pageSize,
-  methods,
-  customers,
-  products: products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit, price: p.price, stock: stockOf(p) })),
-  orders,
-  payments: salesPayments,
-};
-
-export default data;
+export default function build(): SalesData {
+  return {
+    today: TODAY,
+    taxRate,
+    pageSize: seed.pageSize,
+    methods,
+    customers,
+    products: products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit, price: p.price, stock: stockOf(p) })),
+    orders,
+    payments: salesPayments,
+  };
+}

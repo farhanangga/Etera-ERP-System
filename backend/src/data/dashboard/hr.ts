@@ -1,6 +1,10 @@
 /* Sumber data endpoint GET /api/dashboard/hr. Dipindahkan dari halaman frontend
    (hr/page.tsx); tipe datanya ada di src/types/dashboard/. */
 import type { Attendance, Employee, HrData, LeaveRequest } from "../../types/dashboard/hr";
+import { TODAY } from "../../store/clock";
+import { PAYROLL_RULES } from "../../store/payroll";
+import { addDays, isWeekend } from "../../store/util";
+import { payrollPaid } from "../../store/payrollState";
 
 /** Cuti yang sedang berlangsung (disetujui) untuk karyawan pada tanggal tertentu */
 const onLeave = (empId: string, date: string, leaves: LeaveRequest[]) =>
@@ -13,12 +17,12 @@ const onLeave = (empId: string, date: string, leaves: LeaveRequest[]) =>
    - hr:view     → boleh membuka halaman (karyawan, absensi, cuti)
    - hr:manage   → tambah/ubah karyawan, ajukan dan putuskan cuti
    - hr:payroll  → melihat gaji dan tab Payroll
-   Catatan: hanya untuk prototipe. Perubahan tidak tersimpan (hilang saat
-   halaman dimuat ulang). Gaji adalah data sensitif: untuk produksi, ambil
+   Perubahan disimpan di memori server lewat POST/PATCH /api/dashboard/hr/*
+   (store/actions.ts). Gaji adalah data sensitif: untuk produksi, ambil
    dari API dan cek izin di server, jangan kirim ke peran yang tidak berhak.
    ===================================================================== */
 
-const employees: Employee[] = [
+export const employees: Employee[] = [
   { id: "e1", name: "Rina Pratama", position: "Owner", department: "Management", status: "active", phone: "0812-1000-0001", email: "owner@etera.app", joined: "2022-03-01", baseSalary: 15000000, allowance: 2000000 },
   { id: "e2", name: "Budi Santoso", position: "Operations Manager", department: "Operations", status: "active", phone: "0812-1000-0002", email: "admin@etera.app", joined: "2022-08-15", baseSalary: 12000000, allowance: 1500000 },
   { id: "e3", name: "Dewi Anggraini", position: "Sales & Purchasing Manager", department: "Sales", status: "active", phone: "0813-1000-0003", email: "manager@etera.app", joined: "2023-01-09", baseSalary: 9500000, allowance: 1200000 },
@@ -34,7 +38,7 @@ const employees: Employee[] = [
 ];
 
 // jumlah hari cuti dihitung otomatis dari tanggal (hari kerja Sen–Jum)
-const leaves: LeaveRequest[] = [
+export const leaves: LeaveRequest[] = [
   { id: "l1", employeeId: "e6", type: "annual", from: "2026-11-26", to: "2026-11-27", reason: "Family event", status: "approved", requestedOn: "2026-11-18", decidedBy: "Budi Santoso" },
   { id: "l2", employeeId: "e9", type: "annual", from: "2026-12-14", to: "2026-12-18", reason: "Family trip", status: "pending", requestedOn: "2026-11-25" },
   { id: "l3", employeeId: "e5", type: "sick", from: "2026-11-17", to: "2026-11-18", reason: "Flu", status: "approved", requestedOn: "2026-11-17", decidedBy: "Budi Santoso" },
@@ -48,10 +52,16 @@ const leaves: LeaveRequest[] = [
 
 /* Absensi 5 hari kerja terakhir dibuat otomatis dengan pola tetap (bukan acak),
    supaya data contoh selalu sama. Karyawan yang sedang cuti tidak dibuatkan catatan. */
-const days = ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"];
+// 5 hari kerja terakhir sampai "hari ini"
+const lastWorkdays = (end: string, n: number) => {
+  const out: string[] = [];
+  for (let d = end; out.length < n; d = addDays(d, -1)) if (!isWeekend(d)) out.unshift(d);
+  return out;
+};
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 function buildAttendance(): Attendance[] {
+  const days = lastWorkdays(TODAY, 5);
   const out: Attendance[] = [];
   const actives = employees.filter((e) => e.status === "active");
   days.forEach((date, d) => {
@@ -62,24 +72,28 @@ function buildAttendance(): Attendance[] {
       const late = k === 1 || k === 2;
       const inMin = late ? 9 * 60 + 5 + k * 6 : 8 * 60 + 38 + (k % 6) * 3;
       const outMin = 17 * 60 + (k % 4) * 6;
-      out.push({ employeeId: e.id, date, status: late ? "late" : "present", in: hhmm(inMin), out: date === "2026-11-27" ? undefined : hhmm(outMin) });
+      out.push({ employeeId: e.id, date, status: late ? "late" : "present", in: hhmm(inMin), out: date === TODAY ? undefined : hhmm(outMin) });
     });
   });
   return out;
 }
 
-const data: HrData = {
-  today: "2026-11-27", // dianggap "hari ini"
-  pageSize: 8,
-  workStart: "09:00",
-  annualQuota: 12, // hari kerja per tahun
-  workingDays: 22, // hari kerja per bulan (untuk potongan cuti tanpa gaji)
-  socialRate: 0.04, // potongan jaminan sosial karyawan. Sesuaikan dengan aturan BPJS yang berlaku.
-  period: { month: "2026-11", label: "November 2026" },
-  departments: ["Management", "Operations", "Sales", "Finance", "Warehouse", "Store"],
-  employees,
-  leaves,
-  attendance: buildAttendance(),
-};
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PERIOD = TODAY.slice(0, 7); // bulan gaji = bulan berjalan
 
-export default data;
+export default function build(): HrData {
+  return {
+    today: TODAY,
+    pageSize: 8,
+    workStart: "09:00",
+    annualQuota: 12, // hari kerja per tahun
+    workingDays: PAYROLL_RULES.workingDays,
+    socialRate: PAYROLL_RULES.socialRate,
+    period: { month: PERIOD, label: `${MONTHS[Number(PERIOD.slice(5)) - 1]} ${PERIOD.slice(0, 4)}` },
+    payrollPaid: payrollPaid[PERIOD] ? { date: payrollPaid[PERIOD]!.date, by: payrollPaid[PERIOD]!.by } : null,
+    departments: ["Management", "Operations", "Sales", "Finance", "Warehouse", "Store"],
+    employees,
+    leaves,
+    attendance: buildAttendance(),
+  };
+}
