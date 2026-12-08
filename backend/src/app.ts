@@ -8,6 +8,7 @@ import stepsRoutes from "./routes/stepsRoutes";
 import apiKeyMiddleware from "./middlewares/apiKeyMiddleware";
 import pricingFaqRoutes from "./routes/pricingFaqRoutes";
 import signInRoutes from "./routes/signInRoutes";
+import dashboardRoutes from "./routes/dashboardRoutes";
 
 const app = express();
 
@@ -30,5 +31,6 @@ app.use("/api/about", aboutRoutes);
 app.use("/api/steps", stepsRoutes);
 app.use("/api/pricingFaq", pricingFaqRoutes);
 app.use("/api/signIn", signInRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 export default app;
