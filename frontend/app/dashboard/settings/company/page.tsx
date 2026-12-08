@@ -1,34 +1,18 @@
 import type { Metadata } from "next";
 import CompanyView from "@/components/settings/CompanyView";
 import type { CompanyData } from "@/components/settings/types";
+import { fetchDashboard } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Company – Settings – ETERA",
   description: "Your business details and billing defaults.",
 };
 
-/* DATA HALAMAN COMPANY (statis). Izin: settings:company (Owner, Admin).
-   Catatan: hanya untuk prototipe. Perubahan tidak tersimpan (hilang saat
-   halaman dimuat ulang). Untuk produksi, simpan lewat API dan cek izin di server. */
-const data: CompanyData = {
-  company: {
-    name: "Toko Rina",
-    address: "Jl. Braga No. 21, Bandung, Jawa Barat 40111",
-    phone: "022-1234-5678",
-    email: "hello@tokorina.id",
-    taxId: "",
-    timezone: "Asia/Jakarta",
-    taxRate: 11,
-    invoicePrefix: "INV",
-    currency: "IDR",
-  },
-  timezones: [
-    { value: "Asia/Jakarta", label: "WIB – Jakarta (UTC+7)" },
-    { value: "Asia/Makassar", label: "WITA – Makassar (UTC+8)" },
-    { value: "Asia/Jayapura", label: "WIT – Jayapura (UTC+9)" },
-  ],
-};
+/* Data halaman ini diambil dari backend: GET /api/dashboard/settings/company
+   Sumbernya ada di folder backend: src/data/dashboard/settingsCompany.ts
+   (di sana juga ada penjelasan izin yang dipakai halaman ini). */
 
-export default function CompanyPage() {
+export default async function CompanyPage() {
+  const data = await fetchDashboard<CompanyData>("settings/company");
   return <CompanyView data={data} />;
 }
