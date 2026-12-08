@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { useApi } from "@/lib/client-api";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
@@ -44,9 +45,11 @@ function Delivery({ c }: { c: PoCalc }) {
 export default function PurchasingView({ data }: { data: PurchasingData }) {
   const { user, can, role, roleInfo } = useApp();
 
-  const [orders, setOrders] = useState<PurchaseOrder[]>(data.orders);
-  const [receipts, setReceipts] = useState<Receipt[]>(data.receipts);
-  const [payments, setPayments] = useState<SupplierPayment[]>(data.payments);
+  // data berasal dari server; setiap perubahan disimpan lewat API lalu halaman diambil ulang
+  const orders: PurchaseOrder[] = data.orders;
+  const receipts: Receipt[] = data.receipts;
+  const payments: SupplierPayment[] = data.payments;
+  const { send, busy } = useApi();
   const [tab, setTab] = useState<Tab>("orders");
 
   const [q, setQ] = useState("");
@@ -180,54 +183,39 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
   const payable = calcs.filter((c) => isOpenBill(c.order.status) && c.balance > 0);
 
   /* ---------- aksi ---------- */
-  const nextNumber = () => `PO-${Math.max(2000, ...orders.map((o) => parseInt(o.number.replace(/\D/g, ""), 10) || 0)) + 1}`;
-
-  function createPo(p: NewPoPayload) {
-    const sup = supplierOf(p.supplierId);
-    const order: PurchaseOrder = {
-      id: `po${Date.now()}`,
-      number: nextNumber(),
-      supplierId: p.supplierId,
-      date: p.date,
-      expectedDate: p.expectedDate,
-      dueDate: addDays(p.date, sup?.termDays ?? 0),
-      status: p.place ? "ordered" : "draft",
-      items: p.items,
-      discount: p.discount,
-      note: p.note,
-      createdBy: user.name,
-    };
-    setOrders([order, ...orders]);
+  async function createPo(p: NewPoPayload) {
+    if (busy) return;
+    const res = await send<PurchaseOrder>("POST", "purchasing/orders", p);
+    if (!res.ok) return setToast(res.message);
     setNewPo(false);
     setPage(1);
-    setToast(`${order.number} ${p.place ? "created and placed" : "saved as draft"}`);
+    setToast(`${res.data.number} ${res.data.status === "ordered" ? "created and placed" : "saved as draft"}`);
   }
 
-  function changeStatus(id: string, to: PoStatus) {
+  async function changeStatus(id: string, to: PoStatus) {
     const o = orders.find((x) => x.id === id);
-    if (!o) return;
-    setOrders(orders.map((x) => (x.id === id ? { ...x, status: to } : x)));
+    if (!o || busy) return;
+    const res = await send("PATCH", `purchasing/orders/${id}/status`, { to });
+    if (!res.ok) return setToast(res.message);
     setToast(`${o.number} is now ${poMeta[to].label.toLowerCase()}`);
   }
 
-  // Catatan produksi: simpan penerimaan lewat API dan catat stock_movements (type "in", reference purchase_order).
-  function receiveGoods(p: ReceivePayload) {
+  // Penerimaan disimpan di server: stok produk bertambah dan pergerakan stok (masuk) tercatat otomatis.
+  async function receiveGoods(p: ReceivePayload) {
     const o = orders.find((x) => x.id === p.poId);
-    if (!o) return;
-    const receipt: Receipt = { id: `r${Date.now()}`, poId: p.poId, date: p.date, warehouseId: p.warehouseId, by: user.name, lines: p.lines };
-    const nextReceipts = [receipt, ...receipts];
-    const done = calcPo(o, payments, nextReceipts, data.taxRate, data.today).delivery === "full";
-    setReceipts(nextReceipts);
-    if (done) setOrders(orders.map((x) => (x.id === o.id ? { ...x, status: "received" } : x)));
+    if (!o || busy) return;
+    const res = await send<{ complete: boolean }>("POST", `purchasing/orders/${p.poId}/receipts`, { date: p.date, warehouseId: p.warehouseId, lines: p.lines });
+    if (!res.ok) return setToast(res.message);
     setReceiveId(null);
     const units = p.lines.reduce((s, l) => s + l.qty, 0);
-    setToast(`${units} unit${units === 1 ? "" : "s"} received on ${o.number}${done ? " · order complete" : ""}`);
+    setToast(`${units} unit${units === 1 ? "" : "s"} received on ${o.number}${res.data.complete ? " · order complete" : ""}`);
   }
 
-  function recordPayment(p: PaymentPayload) {
-    const pay: SupplierPayment = { id: `pay${Date.now()}`, ...p, by: user.name };
+  async function recordPayment(p: PaymentPayload) {
+    if (busy) return;
     const o = orders.find((x) => x.id === p.poId);
-    setPayments([pay, ...payments]);
+    const res = await send("POST", `purchasing/orders/${p.poId}/payments`, { date: p.date, amount: p.amount, method: p.method, ref: p.ref });
+    if (!res.ok) return setToast(res.message);
     setPayModal({ open: false });
     setToast(`${idr(p.amount)} paid${o ? ` for ${o.number}` : ""}`);
   }

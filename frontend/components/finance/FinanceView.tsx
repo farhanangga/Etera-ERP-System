@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { useApi } from "@/lib/client-api";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
@@ -21,7 +22,9 @@ type FlowFilter = "all" | "in" | "out";
 export default function FinanceView({ data }: { data: FinanceData }) {
   const { user, can, role, roleInfo } = useApp();
 
-  const [txns, setTxns] = useState<Txn[]>(data.txns);
+  // data berasal dari server; saldo akun dihitung dari transaksi, pembayaran disimpan lewat API
+  const txns: Txn[] = data.txns;
+  const { send, busy } = useApi();
   const [tab, setTab] = useState<Tab | null>(null);
 
   const [q, setQ] = useState("");
@@ -125,29 +128,22 @@ export default function FinanceView({ data }: { data: FinanceData }) {
   const cPageRows = txnRows.slice((cCurrent - 1) * data.pageSize, cCurrent * data.pageSize);
 
   /* ---------- aksi ---------- */
-  // Catatan produksi: simpan lewat API; saldo akun dihitung server dari transaksi.
-  function recordPayment(p: PaymentPayload) {
+  // Pembayaran invoice/bill dicatat sebagai pembayaran order/PO di server, jadi halaman Sales,
+  // Purchasing, Reports, dan Dashboard ikut berubah. Transaksi kas dibuat otomatis dari situ.
+  async function recordPayment(p: PaymentPayload) {
     const doc = docOf(p.docId);
-    if (!doc) return;
+    if (!doc || busy) return;
     const inflow = doc.kind === "invoice";
-    const txn: Txn = {
-      id: `t${Date.now()}`,
-      date: p.date,
-      accountId: p.accountId,
-      type: inflow ? "in" : "out",
-      amount: p.amount,
-      category: inflow ? "Customer payment" : "Supplier payment",
-      note: p.ref ? `${doc.number} · ${p.ref}` : doc.number,
-      docId: doc.id,
-      by: user.name,
-    };
-    setTxns([txn, ...txns]);
+    const res = await send("POST", "finance/payments", p);
+    if (!res.ok) return setToast(res.message);
     setPayModal(null);
     setToast(`${idr(p.amount)} ${inflow ? "received for" : "paid on"} ${doc.number}`);
   }
 
-  function addTxn(p: TxnPayload) {
-    setTxns([{ id: `t${Date.now()}`, ...p, by: user.name }, ...txns]);
+  async function addTxn(p: TxnPayload) {
+    if (busy) return;
+    const res = await send("POST", "finance/transactions", p);
+    if (!res.ok) return setToast(res.message);
     setTxnModal(false);
     setCpage(1);
     setToast(`${p.type === "in" ? "Money in" : "Money out"} ${idr(p.amount)} saved`);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { sendApi } from "@/lib/client-api";
 import Chip from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { Field, btnPrimary, fieldCls } from "@/components/ui/Modal";
@@ -9,8 +10,6 @@ import Reveal from "@/components/ui/Reveal";
 import type { NotifyKey, ProfileData, StoredProfile } from "./types";
 
 const card = "rounded-[24px] border border-[#1f1218]/10 bg-white p-5 shadow-sm sm:p-6";
-const storageKey = (email: string) => `etera:profile:${email.toLowerCase()}`;
-
 const initials = (name: string) =>
   name
     .split(" ")
@@ -18,21 +17,6 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("") || "U";
-
-function readStored(email: string): Partial<StoredProfile> {
-  try {
-    const raw = window.localStorage.getItem(storageKey(email));
-    return raw ? (JSON.parse(raw) as Partial<StoredProfile>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeStored(email: string, value: StoredProfile) {
-  try {
-    window.localStorage.setItem(storageKey(email), JSON.stringify(value));
-  } catch {}
-}
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -68,21 +52,30 @@ export default function ProfileView({ data }: { data: ProfileData }) {
   const [pwError, setPwError] = useState<string>();
   const [toast, setToast] = useState<string | null>(null);
 
+  // profil dan preferensi milik pengguna ini dibaca dari server
   useEffect(() => {
-    const s = readStored(user.email);
-    const merged: StoredProfile = {
-      phone: s.phone ?? "",
-      title: s.title ?? "",
-      language: s.language ?? data.defaults.language,
-      timezone: s.timezone ?? data.defaults.timezone,
-      notify: { ...data.defaults.notify, ...s.notify },
+    let alive = true;
+    sendApi<Partial<StoredProfile> & { name?: string }>("GET", "me").then((res) => {
+      if (!alive) return;
+      const s = res.ok ? res.data : {};
+      const merged: StoredProfile = {
+        phone: s.phone ?? "",
+        title: s.title ?? "",
+        language: s.language ?? data.defaults.language,
+        timezone: s.timezone ?? data.defaults.timezone,
+        notify: { ...data.defaults.notify, ...s.notify },
+      };
+      setSaved(merged);
+      setPhone(merged.phone);
+      setTitle(merged.title);
+      setLanguage(merged.language);
+      setTimezone(merged.timezone);
+      setNotify(merged.notify);
+      if (s.name) setName(s.name);
+    });
+    return () => {
+      alive = false;
     };
-    setSaved(merged);
-    setPhone(merged.phone);
-    setTitle(merged.title);
-    setLanguage(merged.language);
-    setTimezone(merged.timezone);
-    setNotify(merged.notify);
   }, [user.email, data.defaults]);
 
   useEffect(() => {
@@ -95,36 +88,38 @@ export default function ProfileView({ data }: { data: ProfileData }) {
   const prefDirty = language !== saved.language || timezone !== saved.timezone || (Object.keys(notify) as NotifyKey[]).some((k) => notify[k] !== saved.notify[k]);
   const visibleNotify = data.notifications.filter((n) => !n.perm || can(n.perm));
 
-  function saveInfo(e: { preventDefault(): void }) {
+  async function saveInfo(e: { preventDefault(): void }) {
     e.preventDefault();
     if (!name.trim()) return setInfoError("Enter your name.");
     if (phone.trim() && !/^\+?[\d\s()-]{8,18}$/.test(phone.trim())) return setInfoError("Enter a valid phone number, for example 0812-3456-7890.");
     setInfoError(undefined);
-    const next: StoredProfile = { ...saved, phone: phone.trim(), title: title.trim() };
+    const res = await sendApi("PATCH", "me/profile", { name: name.trim(), phone: phone.trim(), title: title.trim() });
+    if (!res.ok) return setInfoError(res.message);
     updateUser({ name: name.trim() }); // sidebar dan topbar ikut berubah
-    writeStored(user.email, next);
-    setSaved(next);
+    setSaved({ ...saved, phone: phone.trim(), title: title.trim() });
     setToast("Profile updated");
   }
 
-  function savePrefs() {
-    const next: StoredProfile = { ...saved, language, timezone, notify };
-    writeStored(user.email, next);
-    setSaved(next);
+  async function savePrefs() {
+    const res = await sendApi("PUT", "me/preferences", { language, timezone, notify });
+    if (!res.ok) return setToast(res.message);
+    setSaved({ ...saved, language, timezone, notify });
     setToast("Preferences saved");
   }
 
-  function savePassword(e: { preventDefault(): void }) {
+  async function savePassword(e: { preventDefault(): void }) {
     e.preventDefault();
     if (!cur) return setPwError("Enter your current password.");
     if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) return setPwError("The new password needs at least 8 characters, with a letter and a number.");
     if (next === cur) return setPwError("The new password must be different from the current one.");
     if (next !== again) return setPwError("The two new passwords don’t match.");
+    const res = await sendApi("POST", "me/password", { current: cur, next });
+    if (!res.ok) return setPwError(res.message);
     setPwError(undefined);
     setCur("");
     setNext("");
     setAgain("");
-    setToast("Password form accepted");
+    setToast("Password changed");
   }
 
   return (

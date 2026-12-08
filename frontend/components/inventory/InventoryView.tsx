@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { useApi } from "@/lib/client-api";
 import Chip, { type ChipTone } from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
@@ -54,8 +55,10 @@ function Kpi({ icon, label, value, note }: { icon: IconName; label: string; valu
 export default function InventoryView({ data }: { data: InventoryData }) {
   const { user, can, roleInfo, role } = useApp();
 
-  const [products, setProducts] = useState<Product[]>(data.products);
-  const [movements, setMovements] = useState<Movement[]>(data.movements);
+  // data berasal dari server; setiap perubahan disimpan lewat API lalu halaman diambil ulang
+  const products: Product[] = data.products;
+  const movements: Movement[] = data.movements;
+  const { send, busy } = useApi();
   const [tab, setTab] = useState<Tab>("products");
 
   const [q, setQ] = useState("");
@@ -119,46 +122,21 @@ export default function InventoryView({ data }: { data: InventoryData }) {
   const totalUnits = active.reduce((sum, p) => sum + totalStock(p), 0);
 
   /* ---------- aksi ---------- */
-  function saveProduct(p: Product, opening: number) {
+  async function saveProduct(p: Product, opening: number) {
+    if (busy) return;
     const exists = products.some((x) => x.id === p.id);
-    if (exists) {
-      setProducts(products.map((x) => (x.id === p.id ? p : x)));
-      setToast(`${p.name} updated`);
-    } else {
-      const main = data.warehouses[0]?.id;
-      const withStock: Product = { ...p, stock: main ? { [main]: opening } : {} };
-      setProducts([withStock, ...products]);
-      if (opening > 0 && main) {
-        setMovements([
-          { id: `m${Date.now()}`, date: now(), productId: p.id, product: p.name, type: "in", qty: opening, warehouseId: main, ref: "Opening stock", by: user.name },
-          ...movements,
-        ]);
-      }
-      setToast(`${p.name} added`);
-    }
+    const { id: _id, stock: _stock, ...fields } = p;
+    const res = exists ? await send("PATCH", `inventory/products/${p.id}`, fields) : await send("POST", "inventory/products", { ...fields, opening });
+    if (!res.ok) return setToast(res.message);
+    setToast(`${p.name} ${exists ? "updated" : "added"}`);
     setProductModal({ open: false });
   }
 
-  function adjust(a: AdjustPayload) {
+  async function adjust(a: AdjustPayload) {
     const p = products.find((x) => x.id === a.productId);
-    if (!p) return;
-    const before = p.stock[a.warehouseId] ?? 0;
-    const after = a.type === "in" ? before + a.qty : a.type === "out" ? before - a.qty : a.qty;
-    setProducts(products.map((x) => (x.id === p.id ? { ...x, stock: { ...x.stock, [a.warehouseId]: after } } : x)));
-    setMovements([
-      {
-        id: `m${Date.now()}`,
-        date: now(),
-        productId: p.id,
-        product: p.name,
-        type: a.type,
-        qty: after - before,
-        warehouseId: a.warehouseId,
-        ref: a.note || (a.type === "adjust" ? "Stock count" : "Manual entry"),
-        by: user.name,
-      },
-      ...movements,
-    ]);
+    if (!p || busy) return;
+    const res = await send("POST", "inventory/adjustments", a);
+    if (!res.ok) return setToast(res.message);
     setAdjustModal({ open: false });
     setToast(`Stock updated for ${p.name}`);
   }

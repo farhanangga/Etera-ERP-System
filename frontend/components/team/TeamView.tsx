@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { useApi } from "@/lib/client-api";
 import type { Permission, Role } from "@/components/dashboard/types";
 import { Empty, Kpi, Pager, SearchBox, Select } from "@/components/purchasing/parts";
 import Chip from "@/components/ui/Chip";
@@ -23,7 +24,9 @@ const sameSet = (a: Permission[], b: Permission[]) => a.length === b.length && a
 export default function TeamView({ data }: { data: TeamData }) {
   const { user, can, role, roleInfo: ctxRoleInfo } = useApp();
 
-  const [members, setMembers] = useState<Member[]>(data.members);
+  // data berasal dari server; setiap perubahan disimpan lewat API lalu halaman diambil ulang
+  const members: Member[] = data.members;
+  const { send, busy } = useApi();
   const [tab, setTab] = useState<Tab>("members");
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState<"all" | Role>("all");
@@ -31,7 +34,7 @@ export default function TeamView({ data }: { data: TeamData }) {
   const [page, setPage] = useState(1);
   const [manageId, setManageId] = useState<string | null>(null);
   const [invite, setInvite] = useState(false);
-  const [saved, setSaved] = useState<PermMap>(data.permissions); // izin yang sudah "disimpan"
+  const saved: PermMap = data.permissions; // izin yang tersimpan di server
   const [perms, setPerms] = useState<PermMap>(data.permissions); // izin yang sedang diedit
   const [toast, setToast] = useState<string | null>(null);
 
@@ -80,35 +83,43 @@ export default function TeamView({ data }: { data: TeamData }) {
   }
 
   /* ---------- aksi ---------- */
-  // Catatan produksi: simpan lewat API dan cek izin di server (terutama perubahan peran dan Owner).
-  const patch = (id: string, p: Partial<Member>) => setMembers(members.map((m) => (m.id === id ? { ...m, ...p } : m)));
   const nameOf = (id: string) => {
     const m = members.find((x) => x.id === id);
     return m?.name || m?.email || "Member";
   };
 
-  function saveRole(id: string, r: Role) {
-    patch(id, { role: r });
+  async function saveRole(id: string, r: Role) {
+    if (busy) return;
+    const res = await send("PATCH", `team/members/${id}`, { role: r });
+    if (!res.ok) return setToast(res.message);
     setManageId(null);
     setToast(`${nameOf(id)} is now ${label(r)}`);
   }
-  function setStatus(id: string, status: MemberStatus) {
-    patch(id, { status });
+  async function setStatus(id: string, status: MemberStatus) {
+    if (busy) return;
+    const res = await send("PATCH", `team/members/${id}`, { status });
+    if (!res.ok) return setToast(res.message);
     setManageId(null);
     setToast(`${nameOf(id)} ${status === "suspended" ? "suspended" : "reactivated"}`);
   }
-  function remove(id: string) {
+  async function remove(id: string) {
     const m = members.find((x) => x.id === id);
-    setMembers(members.filter((x) => x.id !== id));
+    if (busy) return;
+    const res = await send("DELETE", `team/members/${id}`);
+    if (!res.ok) return setToast(res.message);
     setManageId(null);
     setToast(m?.status === "invited" ? "Invite cancelled" : `${nameOf(id)} removed`);
   }
-  function resend(id: string) {
-    patch(id, { invitedOn: data.today });
+  async function resend(id: string) {
+    if (busy) return;
+    const res = await send("POST", `team/members/${id}/resend`);
+    if (!res.ok) return setToast(res.message);
     setToast(`Invite sent again to ${members.find((m) => m.id === id)?.email}`);
   }
-  function sendInvite(p: InvitePayload) {
-    setMembers([{ id: `m${Date.now()}`, name: p.name, email: p.email, role: p.role, status: "invited", invitedOn: data.today }, ...members]);
+  async function sendInvite(p: InvitePayload) {
+    if (busy) return;
+    const res = await send("POST", "team/members", p);
+    if (!res.ok) return setToast(res.message);
     setInvite(false);
     setStatusF("all");
     setPage(1);
@@ -121,8 +132,10 @@ export default function TeamView({ data }: { data: TeamData }) {
     if (r === "owner" || !isOwnerLevel) return;
     setPerms({ ...perms, [r]: perms[r].includes(p) ? perms[r].filter((x) => x !== p) : [...perms[r], p] });
   }
-  function savePerms() {
-    setSaved(perms);
+  async function savePerms() {
+    if (busy) return;
+    const res = await send("PUT", "team/permissions", { permissions: perms });
+    if (!res.ok) return setToast(res.message);
     setToast("Role permissions saved");
   }
 

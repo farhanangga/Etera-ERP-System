@@ -50,6 +50,7 @@ export type SupplierPayment = {
   method: PayMethod;
   ref: string;
   by: string;
+  accountId?: string; // rekening/kas yang dipilih di Finance
 };
 
 /** PO beserta angka-angka turunannya */

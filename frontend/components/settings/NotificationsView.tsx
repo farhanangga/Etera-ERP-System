@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { sendApi } from "@/lib/client-api";
 import { Card, SaveBar, SettingsPage, Toast, Toggle, sameJson, useToast } from "./parts";
 import type { NotifChannel, NotificationsData } from "./types";
 
@@ -17,8 +18,25 @@ function NotificationsForm({ data }: { data: NotificationsData }) {
   const [prefs, setPrefs] = useState<Prefs>(initialPrefs);
   const [prefsDraft, setPrefsDraft] = useState<Prefs>(initialPrefs);
 
-  function savePrefs(e: { preventDefault(): void }) {
+  // pilihan milik pengguna ini dibaca dari server
+  useEffect(() => {
+    let alive = true;
+    sendApi<{ notifications?: Prefs }>("GET", "me").then((res) => {
+      if (!alive || !res.ok || !res.data.notifications) return;
+      const merged: Prefs = { ...initialPrefs, ...res.data.notifications };
+      setPrefs(merged);
+      setPrefsDraft(merged);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function savePrefs(e: { preventDefault(): void }) {
     e.preventDefault();
+    const res = await sendApi("PUT", "me/notifications", { prefs: prefsDraft });
+    if (!res.ok) return setToast(res.message);
     setPrefs(prefsDraft);
     setToast("Notification preferences saved");
   }

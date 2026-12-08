@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { useApi } from "@/lib/client-api";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
@@ -117,8 +118,10 @@ function Empty({ title, text, onClear }: { title: string; text: string; onClear?
 export default function SalesView({ data }: { data: SalesData }) {
   const { user, can, role, roleInfo } = useApp();
 
-  const [orders, setOrders] = useState<Order[]>(data.orders);
-  const [payments, setPayments] = useState<Payment[]>(data.payments);
+  // data berasal dari server; setiap perubahan disimpan lewat API lalu halaman diambil ulang
+  const orders: Order[] = data.orders;
+  const payments: Payment[] = data.payments;
+  const { send, busy } = useApi();
   const [tab, setTab] = useState<Tab>("orders");
 
   const [q, setQ] = useState("");
@@ -249,39 +252,28 @@ export default function SalesView({ data }: { data: SalesData }) {
   const payable = calcs.filter((c) => isBooked(c.order.status) && c.balance > 0);
 
   /* ---------- aksi ---------- */
-  const nextNumber = () => `SO-${Math.max(1000, ...orders.map((o) => parseInt(o.number.replace(/\D/g, ""), 10) || 0)) + 1}`;
-
-  function createOrder(p: NewSalePayload) {
-    const cust = customerOf(p.customerId);
-    const order: Order = {
-      id: `o${Date.now()}`,
-      number: nextNumber(),
-      customerId: p.customerId,
-      date: p.date,
-      dueDate: addDays(p.date, cust?.termDays ?? 0),
-      status: p.confirm ? "confirmed" : "draft",
-      items: p.items,
-      discount: p.discount,
-      note: p.note,
-      createdBy: user.name,
-    };
-    setOrders([order, ...orders]);
+  async function createOrder(p: NewSalePayload) {
+    if (busy) return;
+    const res = await send<Order>("POST", "sales/orders", p);
+    if (!res.ok) return setToast(res.message);
     setNewSale(false);
     setPage(1);
-    setToast(`${order.number} ${p.confirm ? "created and confirmed" : "saved as draft"}`);
+    setToast(`${res.data.number} ${res.data.status === "confirmed" ? "created and confirmed" : "saved as draft"}`);
   }
 
-  function changeStatus(id: string, to: OrderStatus) {
+  async function changeStatus(id: string, to: OrderStatus) {
     const o = orders.find((x) => x.id === id);
-    if (!o) return;
-    setOrders(orders.map((x) => (x.id === id ? { ...x, status: to } : x)));
+    if (!o || busy) return;
+    const res = await send("PATCH", `sales/orders/${id}/status`, { to });
+    if (!res.ok) return setToast(res.message);
     setToast(`${o.number} is now ${orderMeta[to].label.toLowerCase()}`);
   }
 
-  function recordPayment(p: PaymentPayload) {
-    const pay: Payment = { id: `pay${Date.now()}`, ...p, by: user.name };
+  async function recordPayment(p: PaymentPayload) {
+    if (busy) return;
     const o = orders.find((x) => x.id === p.orderId);
-    setPayments([pay, ...payments]);
+    const res = await send("POST", `sales/orders/${p.orderId}/payments`, { date: p.date, amount: p.amount, method: p.method, ref: p.ref });
+    if (!res.ok) return setToast(res.message);
     setPayModal({ open: false });
     setToast(`${idr(p.amount)} recorded${o ? ` for ${o.number}` : ""}`);
   }

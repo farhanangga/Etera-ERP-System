@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { sendApi } from "@/lib/client-api";
+import { useRouter } from "next/navigation";
 import { Field, fieldCls } from "@/components/ui/Modal";
 import { ErrorNote, SaveBar, SettingsPage, Toast, Card, sameJson, useToast } from "./parts";
 import type { CompanyData, CompanySettings } from "./types";
@@ -9,15 +11,16 @@ import type { CompanyData, CompanySettings } from "./types";
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 function CompanyForm({ data }: { data: CompanyData }) {
-  const { user } = useApp();
+  const { updateUser } = useApp();
+  const router = useRouter();
   const { toast, setToast } = useToast();
 
-  const initialCompany: CompanySettings = { ...data.company, name: user.company || data.company.name };
+  const initialCompany: CompanySettings = { ...data.company };
   const [company, setCompany] = useState(initialCompany);
   const [companyDraft, setCompanyDraft] = useState(initialCompany);
   const [companyErr, setCompanyErr] = useState<string>();
 
-  function saveCompany(e: { preventDefault(): void }) {
+  async function saveCompany(e: { preventDefault(): void }) {
     e.preventDefault();
     const c = companyDraft;
     if (!c.name.trim()) return setCompanyErr("Enter the business name.");
@@ -25,9 +28,13 @@ function CompanyForm({ data }: { data: CompanyData }) {
     if (!Number.isFinite(c.taxRate) || c.taxRate < 0 || c.taxRate > 100) return setCompanyErr("Tax rate must be between 0 and 100.");
     if (!c.invoicePrefix.trim()) return setCompanyErr("Enter an invoice prefix, e.g. INV.");
     const next = { ...c, name: c.name.trim(), address: c.address.trim(), phone: c.phone.trim(), email: c.email.trim(), taxId: c.taxId.trim(), invoicePrefix: c.invoicePrefix.trim().toUpperCase() };
+    const res = await sendApi("PUT", "settings/company", next);
+    if (!res.ok) return setCompanyErr(res.message);
     setCompany(next);
     setCompanyDraft(next);
     setCompanyErr(undefined);
+    updateUser({ company: next.name }); // nama perusahaan di sidebar ikut berubah
+    router.refresh();
     setToast("Company details saved");
   }
 

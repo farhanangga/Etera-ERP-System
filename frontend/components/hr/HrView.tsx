@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
+import { useApi } from "@/lib/client-api";
 import { Empty, Kpi, Pager, SearchBox, Select } from "@/components/purchasing/parts";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
@@ -24,8 +25,10 @@ function Avatar({ name }: { name: string }) {
 export default function HrView({ data }: { data: HrData }) {
   const { user, can, role, roleInfo } = useApp();
 
-  const [employees, setEmployees] = useState<Employee[]>(data.employees);
-  const [leaves, setLeaves] = useState<LeaveRequest[]>(data.leaves);
+  // data berasal dari server; setiap perubahan disimpan lewat API lalu halaman diambil ulang
+  const employees: Employee[] = data.employees;
+  const leaves: LeaveRequest[] = data.leaves;
+  const { send, busy } = useApi();
   const [tab, setTab] = useState<Tab | null>(null);
 
   const [q, setQ] = useState("");
@@ -35,7 +38,7 @@ export default function HrView({ data }: { data: HrData }) {
   const [attDate, setAttDate] = useState(data.today);
   const [leaveF, setLeaveF] = useState<"all" | LeaveStatus>("all");
   const [lpage, setLpage] = useState(1);
-  const [paid, setPaid] = useState<{ date: string; by: string } | null>(null);
+  const paid = data.payrollPaid; // payroll bulan ini sudah dibayar? (dibayar = tercatat sebagai Salaries di Finance)
   const [confirmPay, setConfirmPay] = useState(false);
 
   const [empModal, setEmpModal] = useState<{ id?: string } | null>(null);
@@ -140,37 +143,39 @@ export default function HrView({ data }: { data: HrData }) {
   const year = data.today.slice(0, 4);
 
   /* ---------- aksi ---------- */
-  // Catatan produksi: simpan lewat API dan cek izin di server (terutama gaji).
-  function saveEmployee(p: EmployeePayload) {
-    if (empModal?.id) {
-      setEmployees(employees.map((e) => (e.id === empModal.id ? { ...e, ...p } : e)));
-      setToast(`${p.name} updated`);
-    } else {
-      setEmployees([{ id: `e${Date.now()}`, ...p }, ...employees]);
-      setPage(1);
-      setToast(`${p.name} added`);
-    }
+  async function saveEmployee(p: EmployeePayload) {
+    if (busy) return;
+    const editing = empModal?.id;
+    const res = editing ? await send("PATCH", `hr/employees/${editing}`, p) : await send("POST", "hr/employees", p);
+    if (!res.ok) return setToast(res.message);
+    if (!editing) setPage(1);
+    setToast(`${p.name} ${editing ? "updated" : "added"}`);
     setEmpModal(null);
   }
 
-  function requestLeave(p: LeavePayload) {
-    const l: LeaveRequest = { id: `l${Date.now()}`, ...p, status: "pending", requestedOn: data.today };
-    setLeaves([l, ...leaves]);
+  async function requestLeave(p: LeavePayload) {
+    if (busy) return;
+    const res = await send("POST", "hr/leaves", p);
+    if (!res.ok) return setToast(res.message);
     setLeaveModal(false);
     setLeaveF("pending");
     setLpage(1);
     setToast(`Leave request for ${empOf(p.employeeId)?.name ?? "employee"} submitted`);
   }
 
-  function decide(id: string, status: Exclude<LeaveStatus, "pending">) {
+  async function decide(id: string, status: Exclude<LeaveStatus, "pending">) {
     const l = leaves.find((x) => x.id === id);
-    setLeaves(leaves.map((x) => (x.id === id ? { ...x, status, decidedBy: user.name } : x)));
+    if (busy) return;
+    const res = await send("PATCH", `hr/leaves/${id}`, { status });
+    if (!res.ok) return setToast(res.message);
     setToast(`Leave ${status === "approved" ? "approved" : "rejected"} for ${empOf(l?.employeeId ?? "")?.name ?? "employee"}`);
   }
 
-  function markPaid() {
-    setPaid({ date: data.today, by: user.name });
+  async function markPaid() {
+    if (busy) return;
+    const res = await send("POST", "hr/payroll/pay");
     setConfirmPay(false);
+    if (!res.ok) return setToast(res.message);
     setToast(`${data.period.label} payroll marked as paid`);
   }
 

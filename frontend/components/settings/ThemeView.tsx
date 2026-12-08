@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { sendApi } from "@/lib/client-api";
 import Chip from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
@@ -102,8 +103,10 @@ function ThemeForm({ data }: { data: ThemeData }) {
   const dark = data.dark.find((p) => p.id === draft.dark) ?? data.dark[0]!;
   const active = draft.darkMode ? dark : light;
 
-  function save(e: { preventDefault(): void }) {
+  async function save(e: { preventDefault(): void }) {
     e.preventDefault();
+    const res = await sendApi("PUT", "settings/theme", draft);
+    if (!res.ok) return setToast(res.message);
     setSaved(draft);
     setToast("Theme saved");
   }
@@ -132,7 +135,7 @@ function ThemeForm({ data }: { data: ThemeData }) {
       <p className="flex items-start gap-3 rounded-2xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold text-[#5d4a52]">
         <Icon name="info" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#1f1218]" />
         <span>
-          <Chip tone="orange">Preview only</Chip> <span className="ml-1">Themes are static for now. Your choice only updates the preview above and is not applied to the app yet.</span>
+          <Chip tone="orange">Preview only</Chip> <span className="ml-1">Your choice is saved for the workspace, but the colors are not applied across the app yet.</span>
         </span>
       </p>
 
