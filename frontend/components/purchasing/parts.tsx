@@ -54,36 +54,42 @@ export function Kpi({ icon, label, value, note }: { icon: IconName; label: strin
   );
 }
 
+/* Paging: [‹]  halaman sebelumnya · halaman sekarang · halaman setelahnya  …  halaman terakhir  [›]
+   Dipakai semua tabel. Ukuran halaman 50 baris (dari backend). */
 export function Pager({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (n: number) => void }) {
   if (total === 0) return null;
   const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(page, pages);
   const arrow =
     "grid h-9 w-9 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30 disabled:pointer-events-none disabled:opacity-40";
+  const num = "h-9 min-w-9 rounded-full px-3 text-xs font-bold tabular-nums transition-colors duration-200 hover:bg-[#ff9d66]/30";
+  const goto = (n: number, label?: string) => (
+    <button key={n} type="button" onClick={() => onPage(n)} aria-label={label ?? `Page ${n}`} className={num}>
+      {n}
+    </button>
+  );
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f1218]/10 px-4 py-3 text-sm sm:px-5">
       <p className="text-[#5d4a52]">
         Showing {(current - 1) * size + 1}–{Math.min(current * size, total)} of {total}
       </p>
-      <div className="flex items-center gap-1.5">
-        <button type="button" onClick={() => onPage(current - 1)} disabled={current === 1} aria-label="Previous page" className={arrow}>
-          <Icon name="arrow" className="h-4 w-4 rotate-180" />
-        </button>
-        {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onPage(n)}
-            aria-current={n === current ? "page" : undefined}
-            className={`h-9 min-w-9 rounded-full px-3 text-xs font-bold transition-colors duration-200 ${n === current ? "bg-[#1f1218] text-white" : "hover:bg-[#ff9d66]/30"}`}
-          >
-            {n}
+      {pages > 1 && (
+        <nav aria-label="Pagination" className="flex items-center gap-1.5">
+          <button type="button" onClick={() => onPage(current - 1)} disabled={current === 1} aria-label="Previous page" className={arrow}>
+            <Icon name="arrow" className="h-4 w-4 rotate-180" />
           </button>
-        ))}
-        <button type="button" onClick={() => onPage(current + 1)} disabled={current === pages} aria-label="Next page" className={arrow}>
-          <Icon name="arrow" className="h-4 w-4" />
-        </button>
-      </div>
+          {current > 1 && goto(current - 1, "Previous page")}
+          <span aria-current="page" className="grid h-9 min-w-9 place-items-center rounded-full bg-[#1f1218] px-3 text-xs font-bold tabular-nums text-white">
+            {current}
+          </span>
+          {current < pages && goto(current + 1, "Next page")}
+          {pages - current > 2 && <span aria-hidden className="px-1 text-[#5d4a52]">…</span>}
+          {pages - current > 1 && goto(pages, "Last page")}
+          <button type="button" onClick={() => onPage(current + 1)} disabled={current === pages} aria-label="Next page" className={arrow}>
+            <Icon name="arrow" className="h-4 w-4" />
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

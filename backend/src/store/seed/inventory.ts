@@ -15,7 +15,7 @@ import type { InventoryData } from "../../types/dashboard/inventory";
    ===================================================================== */
 
 const data: InventoryData = {
-  pageSize: 8,
+  pageSize: 50,
 
   categories: ["Coffee", "Tea", "Sweeteners", "Honey", "Snacks"],
   units: ["pack", "pcs", "kg", "bottle", "box"],

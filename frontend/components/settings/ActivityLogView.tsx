@@ -7,7 +7,7 @@ import { Empty, Pager, SearchBox, Select } from "@/components/purchasing/parts";
 import { SettingsPage } from "./parts";
 import type { ActivityData, ActivityEntry } from "./types";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 50;
 const TZ = "Asia/Jakarta";
 
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });

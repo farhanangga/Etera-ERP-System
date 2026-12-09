@@ -22,7 +22,7 @@ import type { PurchasingData } from "../../types/dashboard/purchasing";
 const data: PurchasingData = {
   today: "2026-11-27", // dianggap "hari ini" (dipakai untuk status terlambat dan jatuh tempo)
   taxRate: 0.11, // PPN 11%
-  pageSize: 8,
+  pageSize: 50,
 
   methods: [
     { value: "transfer", label: "Transfer" },

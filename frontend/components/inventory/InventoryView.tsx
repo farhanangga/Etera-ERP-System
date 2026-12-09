@@ -9,6 +9,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
+import { Pager } from "@/components/purchasing/parts";
 import AdjustModal, { type AdjustPayload } from "./AdjustModal";
 import { idr, statusMeta, statusOf, totalStock, type StockStatus } from "./helpers";
 import ProductModal from "./ProductModal";
@@ -458,46 +459,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
               )}
             </div>
 
-            {rows.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f1218]/10 px-4 py-3 text-sm sm:px-5">
-                <p className="text-[#5d4a52]">
-                  Showing {(current - 1) * data.pageSize + 1}–{Math.min(current * data.pageSize, rows.length)} of {rows.length}
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPage(current - 1)}
-                    disabled={current === 1}
-                    aria-label="Previous page"
-                    className="grid h-9 w-9 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30 disabled:pointer-events-none disabled:opacity-40"
-                  >
-                    <Icon name="arrow" className="h-4 w-4 rotate-180" />
-                  </button>
-                  {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setPage(n)}
-                      aria-current={n === current ? "page" : undefined}
-                      className={`h-9 min-w-9 rounded-full px-3 text-xs font-bold transition-colors duration-200 ${
-                        n === current ? "bg-[#1f1218] text-white" : "hover:bg-[#ff9d66]/30"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setPage(current + 1)}
-                    disabled={current === pages}
-                    aria-label="Next page"
-                    className="grid h-9 w-9 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30 disabled:pointer-events-none disabled:opacity-40"
-                  >
-                    <Icon name="arrow" className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <Pager page={current} size={data.pageSize} total={rows.length} onPage={setPage} />
           </section>
         </Reveal>
       )}

@@ -19,7 +19,7 @@ import type { SalesData } from "../../types/dashboard/sales";
 const data: SalesData = {
   today: "2026-11-27", // dianggap "hari ini" (dipakai untuk status jatuh tempo)
   taxRate: 0.11, // PPN 11%
-  pageSize: 8,
+  pageSize: 50,
 
   methods: [
     { value: "cash", label: "Cash" },

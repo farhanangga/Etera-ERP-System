@@ -27,10 +27,13 @@ import { employees as hrEmployees, leaves as hrLeaves } from "../data/dashboard/
 import companyData from "../data/dashboard/settingsCompany";
 import { generateHistory, HISTORY_START } from "./generate";
 import { isBooked, isOpenBill, netOf, totalOf, unitsOf } from "./calc";
-import { addDays, clock, monthsBetween, prettyStamp, rng } from "./util";
+import { addDays, clock, monthsBetween, prettyStamp, rng, weekday } from "./util";
 import { payrollTotal } from "./payroll";
 import { payrollPaid } from "./payrollState";
 import { TODAY } from "./clock";
+import { VOLUME, applyVolume } from "./scale";
+
+applyVolume(); // skala usaha: lihat scale.ts
 
 export { TODAY };
 
@@ -61,7 +64,7 @@ for (const p of products) {
 }
 
 /* ---------- catatan transaksi (MASTER, bisa diubah lewat store/actions.ts) ---------- */
-const gen = generateHistory({ today: TODAY, taxRate, products, customers, suppliers, supplierProducts, seedOrders: seedSales.orders, seedPos: seedPur.orders });
+const gen = generateHistory({ volume: VOLUME, today: TODAY, taxRate, products, customers, suppliers, supplierProducts, seedOrders: seedSales.orders, seedPos: seedPur.orders });
 const byDateDesc = <T extends { date: string }>(key: (x: T) => string) => (a: T, b: T) => b.date.localeCompare(a.date) || key(b).localeCompare(key(a));
 
 export const orders: Order[] = [...gen.orders, ...seedSales.orders];
@@ -107,7 +110,7 @@ const monthlyExpenses: Txn[] = monthsBetween(HISTORY_START.slice(0, 7), addDays(
     { id: `mx-${m}-rent`, date: `${m}-03`, accountId: "a2", type: "out" as const, amount: 12000000, category: "Rent", note: `${name} store rent`, by: "Rina Pratama" },
     { id: `mx-${m}-util`, date: `${m}-07`, accountId: "a3", type: "out" as const, amount: 1350000 + expenseRand.int(0, 25) * 10000, category: "Utilities", note: "Electricity and internet", by: "Dedi Kurniawan" },
     { id: `mx-${m}-trans`, date: `${m}-14`, accountId: "a1", type: "out" as const, amount: 550000 + expenseRand.int(0, 20) * 10000, category: "Transport", note: "Delivery fuel", by: "Dedi Kurniawan" },
-    { id: `mx-${m}-sal`, date: `${m}-25`, accountId: "a2", type: "out" as const, amount: 18500000, category: "Salaries", note: `Staff salaries, ${name}`, by: "Rina Pratama" },
+    { id: `mx-${m}-sal`, date: `${m}-25`, accountId: "a2", type: "out" as const, amount: payrollTotal(m).net, category: "Salaries", note: `Staff salaries, ${name}`, by: "Rina Pratama" },
     { id: `mx-${m}-pack`, date: `${m}-27`, accountId: "a1", type: "out" as const, amount: 280000 + expenseRand.int(0, 16) * 10000, category: "Packaging", note: "Packaging supplies", by: "Dedi Kurniawan" },
   ];
 });
@@ -151,6 +154,30 @@ const stampToIso = (s: string) => {
   const m = s.match(/^(\d+) (\w+) (\d+), (\d+):(\d+)$/);
   return m ? `${m[3]}-${MON[m[2]!]}-${m[1]!.padStart(2, "0")}T${m[4]!.padStart(2, "0")}:${m[5]}` : `${TODAY}T00:00`;
 };
+
+/* ---------- setoran mingguan ----------
+   Uang tunai, QRIS, dan kartu yang masuk ke kas toko / dompet / rekening Mandiri disetor ke BCA
+   tiap Jumat (selisih masuk - keluar minggu itu, bila positif). Tercatat sebagai pasangan transaksi
+   kategori "Transfer" (keluar dari satu akun, masuk ke BCA). Kategori ini TIDAK dihitung sebagai
+   uang masuk/keluar di Dashboard dan Finance, karena hanya memindahkan uang antar akun. */
+export const TRANSFER = "Transfer";
+const SWEEP_NOTE: Record<string, string> = { a1: "Cash deposit to BCA", a3: "Card settlement to BCA", a4: "QRIS settlement to BCA" };
+function weeklySweeps(list: Txn[]): Txn[] {
+  const out: Txn[] = [];
+  let friday = HISTORY_START;
+  while (weekday(friday) !== 5) friday = addDays(friday, 1);
+  for (; friday <= TODAY; friday = addDays(friday, 7)) {
+    const from = addDays(friday, -6);
+    for (const id of Object.keys(SWEEP_NOTE)) {
+      const week = list.filter((t) => t.accountId === id && t.date >= from && t.date <= friday);
+      const net = week.reduce((s, t) => s + (t.type === "in" ? t.amount : -t.amount), 0);
+      if (net <= 0) continue;
+      const base = { date: friday, category: TRANSFER, note: SWEEP_NOTE[id]!, by: "Dedi Kurniawan", amount: net };
+      out.push({ ...base, id: `tx-sweep-${friday}-${id}-out`, accountId: id, type: "out" }, { ...base, id: `tx-sweep-${friday}-${id}-in`, accountId: "a2", type: "in" });
+    }
+  }
+  return out;
+}
 
 export function rebuild() {
   taxRate = company.taxRate / 100;
@@ -211,7 +238,8 @@ export function rebuild() {
     }),
     ...Object.entries(payrollPaid).map(([month, p]): Txn => ({ id: `tx-payroll-${month}`, date: p.date, accountId: "a2", type: "out", amount: p.amount, category: "Salaries", note: `Staff salaries, ${MONTH_NAMES[Number(month.slice(5)) - 1]}`, by: p.by })),
     ...manualTxns,
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  ];
+  txns = [...txns, ...weeklySweeps(txns)].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
   /* Inventory: pergerakan stok diturunkan dari penerimaan dan order */
   const poById = new Map(purchaseOrders.map((p) => [p.id, p]));

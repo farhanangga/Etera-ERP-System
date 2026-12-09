@@ -11,7 +11,7 @@
    - Low stock items      produk dengan stok <= batas minimum (termasuk yang habis) */
 import type { DashboardData } from "../../types/dashboard/shell";
 import type { ActivityModule } from "../../types/dashboard/settings";
-import { TODAY, billedPoRows, bookedRows, company, customerOf, invoices, ledger, members, orderRows, productOf, products, stockOf, txns } from "../../store";
+import { TODAY, TRANSFER, billedPoRows, bookedRows, company, customerOf, invoices, ledger, members, orderRows, productOf, products, stockOf, txns } from "../../store";
 import { getEvents, relTime } from "../../store/events";
 import { addDays, daysBetween, weekday } from "../../store/util";
 
@@ -136,8 +136,8 @@ export default function build(): DashboardData {
     },
 
     cashflow: {
-      inflow: one(sum(txns.filter((t) => t.type === "in" && between(t.date, from30, TODAY)), (t) => t.amount) / 1e6),
-      outflow: one(sum(txns.filter((t) => t.type === "out" && between(t.date, from30, TODAY)), (t) => t.amount) / 1e6),
+      inflow: one(sum(txns.filter((t) => t.type === "in" && t.category !== TRANSFER && between(t.date, from30, TODAY)), (t) => t.amount) / 1e6),
+      outflow: one(sum(txns.filter((t) => t.type === "out" && t.category !== TRANSFER && between(t.date, from30, TODAY)), (t) => t.amount) / 1e6),
     },
 
     receivables: ["Not due yet", "1–30 days", "31–60 days", "60+ days"].map((label, i) => ({ label, value: jt(buckets[i]!), pct: Math.round((buckets[i]! / bucketMax) * 100) })),

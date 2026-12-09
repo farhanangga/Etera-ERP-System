@@ -38,7 +38,7 @@ export default function build(): ReportData {
   const data: ReportData = {
     today: TODAY,
     months,
-    pageSize: 8,
+    pageSize: 50,
     categories: seedInv.categories,
     products: products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, category: p.category, unit: p.unit, cost: p.cost, price: p.price, stock: stockOf(p), min: p.min })),
     unitsSold,

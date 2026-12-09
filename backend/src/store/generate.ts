@@ -22,6 +22,8 @@ const CUSTOMER_WEIGHT: Record<string, number> = { "CV Maju Bersama": 17, "Toko S
 const B2B_CREATORS = ["Dewi Anggraini", "Sari Wulandari", "Dewi Anggraini", "Budi Santoso"] as const;
 
 export type GenInput = {
+  /** pengali jumlah barang per order (skala usaha, lihat scale.ts) */
+  volume: number;
   today: string;
   taxRate: number;
   products: Product[];
@@ -45,7 +47,7 @@ const numberOf = (n: string) => Number(n.replace(/\D/g, ""));
 const nextBusinessDay = (d: string) => (isWeekend(d) ? addDays(d, weekday(d) === 6 ? 2 : 1) : d);
 
 export function generateHistory(input: GenInput): GenOutput {
-  const { today, taxRate, products, customers, suppliers, supplierProducts, seedOrders, seedPos } = input;
+  const { volume, today, taxRate, products, customers, suppliers, supplierProducts, seedOrders, seedPos } = input;
   const r = rng(20261127);
   const walkIn = customers.find((c) => c.termDays === 0)!;
   const b2b = customers.filter((c) => c.id !== walkIn.id);
@@ -73,14 +75,14 @@ export function generateHistory(input: GenInput): GenOutput {
     const n = Math.max(1, Math.round(11 * trendOf(month) * (span / 30)));
     for (let k = 0; k < n; k++) {
       const date = nextBusinessDay(addDays(from, Math.floor(((k + 0.5) * span) / n)));
-      const items: OrderItem[] = pickProducts(r.int(2, 3)).map((p) => ({ productId: p.id, qty: r.pick([5, 5, 10, 10, 15, 20]), price: p.price }));
+      const items: OrderItem[] = pickProducts(r.int(2, 3)).map((p) => ({ productId: p.id, qty: r.pick([5, 5, 10, 10, 15, 20]) * volume, price: p.price }));
       const customer = r.weighted(b2b, (c) => CUSTOMER_WEIGHT[c.name] ?? 5);
       b2bDrafts.push({
         customerId: customer.id,
         date: date > b2bEnd ? b2bEnd : date,
         status: "completed",
         items,
-        discount: r.next() < 0.08 ? r.pick([50000, 100000]) : 0,
+        discount: r.next() < 0.08 ? r.pick([50000, 100000]) * volume : 0,
         note: "",
         createdBy: r.pick(B2B_CREATORS),
       });
@@ -119,7 +121,7 @@ export function generateHistory(input: GenInput): GenOutput {
   for (let d = HISTORY_START; d <= today; d = addDays(d, 1)) {
     const t = trendOf(d.slice(0, 7));
     const lines = weekday(d) === 0 ? r.int(2, 3) : r.int(3, 5);
-    const items: OrderItem[] = pickProducts(lines).map((p) => ({ productId: p.id, qty: Math.max(1, Math.round(r.int(2, 6) * t)), price: p.price }));
+    const items: OrderItem[] = pickProducts(lines).map((p) => ({ productId: p.id, qty: Math.max(1, Math.round(r.int(2, 6) * t)) * volume, price: p.price }));
     seq++;
     const o: Order = {
       id: `r${1000 + seq}`,

@@ -17,7 +17,7 @@ import type { FinanceData } from "../../types/dashboard/finance";
 
 const data: FinanceData = {
   today: "2026-11-27", // dianggap "hari ini" (dipakai untuk status jatuh tempo)
-  pageSize: 8,
+  pageSize: 50,
 
   // opening = saldo awal sebelum transaksi pertama di daftar `txns` (per 1 Jun 2026, awal riwayat transaksi)
   accounts: [

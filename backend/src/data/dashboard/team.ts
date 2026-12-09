@@ -98,7 +98,7 @@ export const catalog: PermGroup[] = [
 export default function build(): TeamData {
   return {
     today: TODAY,
-    pageSize: 8,
+    pageSize: 50,
     roles: ["owner", "admin", "manager", "finance", "staff"],
     roleInfo: config.roleInfo,
     permissions: config.permissions,

@@ -84,7 +84,7 @@ const PERIOD = TODAY.slice(0, 7); // bulan gaji = bulan berjalan
 export default function build(): HrData {
   return {
     today: TODAY,
-    pageSize: 8,
+    pageSize: 50,
     workStart: "09:00",
     annualQuota: 12, // hari kerja per tahun
     workingDays: PAYROLL_RULES.workingDays,

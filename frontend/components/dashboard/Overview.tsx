@@ -124,6 +124,9 @@ function SalesChart({ chart }: { chart: DashboardData["chart"] }) {
   );
 }
 
+/** Lebar bar 0–100%: tidak pernah lebih dari kartunya, walau uang keluar lebih besar dari uang masuk */
+const barPct = (value: number, max: number) => (max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0);
+
 export default function Overview({ data }: Props) {
   const { role, user, can, roleInfo } = useApp();
   const info = roleInfo[role];
@@ -174,7 +177,7 @@ export default function Overview({ data }: Props) {
       key: "cashflow",
       perm: "finance:cashflow",
       node: (
-        <Card title="Cash flow" icon="finance" aside={<Chip tone="soft">This month</Chip>}>
+        <Card title="Cash flow" icon="finance" aside={<Chip tone="soft">Last 30 days</Chip>}>
           <p className="text-sm font-semibold text-[#5d4a52]">Net cash</p>
           <p className="mt-1 text-3xl font-black">{jt(net)}</p>
           <div className="mt-5 grid gap-4">
@@ -184,7 +187,7 @@ export default function Overview({ data }: Props) {
                 <span>{jt(data.cashflow.inflow)}</span>
               </div>
               <div className="h-2.5 rounded-full bg-[#1f1218]/[0.06]">
-                <div className="h-full w-full rounded-full bg-[#ff9d66]" />
+                <div className="h-full rounded-full bg-[#ff9d66]" style={{ width: `${barPct(data.cashflow.inflow, Math.max(data.cashflow.inflow, data.cashflow.outflow))}%` }} />
               </div>
             </div>
             <div>
@@ -193,7 +196,7 @@ export default function Overview({ data }: Props) {
                 <span>{jt(data.cashflow.outflow)}</span>
               </div>
               <div className="h-2.5 rounded-full bg-[#1f1218]/[0.06]">
-                <div className="h-full rounded-full bg-[#1f1218]" style={{ width: `${(data.cashflow.outflow / data.cashflow.inflow) * 100}%` }} />
+                <div className="h-full rounded-full bg-[#1f1218]" style={{ width: `${barPct(data.cashflow.outflow, Math.max(data.cashflow.inflow, data.cashflow.outflow))}%` }} />
               </div>
             </div>
           </div>

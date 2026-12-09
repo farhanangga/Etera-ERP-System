@@ -65,7 +65,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
   const overdueInv = invoices.filter((c) => c.overdue);
   const month = data.today.slice(0, 7);
   const monthLabel = new Date(`${data.today}T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-  const monthTxns = txns.filter((t) => t.date.startsWith(month));
+  const monthTxns = txns.filter((t) => t.date.startsWith(month) && t.category !== "Transfer"); // transfer antar akun bukan uang masuk/keluar
   const monthIn = monthTxns.filter((t) => t.type === "in").reduce((s, t) => s + t.amount, 0);
   const monthOut = monthTxns.filter((t) => t.type === "out").reduce((s, t) => s + t.amount, 0);
 

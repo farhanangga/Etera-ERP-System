@@ -9,6 +9,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import Reveal from "@/components/ui/Reveal";
+import { Pager } from "@/components/purchasing/parts";
 import { addDays, calcOrder, fmtDate, idr, isBooked, orderMeta, payMeta } from "./helpers";
 import NewSaleModal, { type NewSalePayload } from "./NewSaleModal";
 import OrderModal from "./OrderModal";
@@ -63,40 +64,6 @@ function Kpi({ icon, label, value, note }: { icon: IconName; label: string; valu
       <p className="mt-4 text-sm font-semibold text-[#5d4a52]">{label}</p>
       <p className="mt-1 text-2xl font-black tracking-tight">{value}</p>
       <p className="mt-1 text-xs font-semibold text-[#5d4a52]">{note}</p>
-    </div>
-  );
-}
-
-function Pager({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (n: number) => void }) {
-  if (total === 0) return null;
-  const pages = Math.max(1, Math.ceil(total / size));
-  const current = Math.min(page, pages);
-  const arrow =
-    "grid h-9 w-9 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30 disabled:pointer-events-none disabled:opacity-40";
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f1218]/10 px-4 py-3 text-sm sm:px-5">
-      <p className="text-[#5d4a52]">
-        Showing {(current - 1) * size + 1}–{Math.min(current * size, total)} of {total}
-      </p>
-      <div className="flex items-center gap-1.5">
-        <button type="button" onClick={() => onPage(current - 1)} disabled={current === 1} aria-label="Previous page" className={arrow}>
-          <Icon name="arrow" className="h-4 w-4 rotate-180" />
-        </button>
-        {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onPage(n)}
-            aria-current={n === current ? "page" : undefined}
-            className={`h-9 min-w-9 rounded-full px-3 text-xs font-bold transition-colors duration-200 ${n === current ? "bg-[#1f1218] text-white" : "hover:bg-[#ff9d66]/30"}`}
-          >
-            {n}
-          </button>
-        ))}
-        <button type="button" onClick={() => onPage(current + 1)} disabled={current === pages} aria-label="Next page" className={arrow}>
-          <Icon name="arrow" className="h-4 w-4" />
-        </button>
-      </div>
     </div>
   );
 }
