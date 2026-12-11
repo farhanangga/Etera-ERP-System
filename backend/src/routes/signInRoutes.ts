@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createHash, timingSafeEqual } from "crypto";
-import { company, members } from "../store";
+import { findMemberAnywhere } from "../store";
 import { passwords } from "../store/credentials";
 
 const router = Router();
@@ -15,7 +15,7 @@ type Account = {
 
 /* =====================================================================
    AKUN LOGIN (demo). Nama, peran, dan perusahaan TIDAK ditulis di sini: diambil
-   dari data anggota tim (src/store), yang namanya mengikuti data karyawan (HR).
+   dari data anggota tim tiap perusahaan (src/store), yang namanya mengikuti data karyawan (HR).
    Password demo ada di src/store/credentials.ts. Hanya anggota berstatus "active"
    yang punya password di sana yang bisa login. Daftar akun dibaca saat login, jadi
    perubahan peran, status (suspend), nama, dan password langsung berlaku.
@@ -24,10 +24,11 @@ type Account = {
    simpan password dalam bentuk hash (bcrypt/argon2), bukan teks biasa.
    ===================================================================== */
 const findAccount = (email: string): Account | undefined => {
-  const m = members.find((x) => x.status === "active" && x.email.toLowerCase() === email);
+  const hit = findMemberAnywhere(email); // email unik di seluruh perusahaan
   const password = passwords[email];
-  if (!m || password === undefined) return undefined;
-  return { name: m.name, email: m.email, password, role: m.role.charAt(0).toUpperCase() + m.role.slice(1), company: company.name };
+  if (!hit || hit.member.status !== "active" || password === undefined) return undefined;
+  const m = hit.member;
+  return { name: m.name, email: m.email, password, role: m.role.charAt(0).toUpperCase() + m.role.slice(1), company: hit.companyName };
 };
 
 /* Batas percobaan gagal per email (disimpan di memori server) */

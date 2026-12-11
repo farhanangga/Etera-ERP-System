@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { config } from "../data/dashboard/config";
-import { members } from "../store";
+import { activate, findMemberAnywhere } from "../store";
+import { currentActor, setCurrentActor } from "../store/context";
 import * as act from "../store/actions";
 import type { Actor, Result } from "../store/actions";
 import type { Permission, Role } from "../types/dashboard/shell";
@@ -33,6 +34,20 @@ const router = Router();
    ganti dengan sesi/JWT yang ditandatangani server.
    ===================================================================== */
 
+/* ---------- perusahaan aktif + pelaku (SEBELUM semua route di bawah) ----------
+   Email dari header x-user-email menentukan perusahaan mana yang datanya dibaca/diubah, jadi satu
+   perusahaan tidak pernah melihat data perusahaan lain. Tanpa akun aktif: 401. */
+router.use((req, res, next) => {
+  const email = String(req.headers["x-user-email"] ?? "").trim();
+  const hit = email ? findMemberAnywhere(email) : undefined;
+  if (!hit || hit.member.status !== "active" || !activate(hit.workspaceId)) {
+    setCurrentActor(undefined);
+    return res.status(401).json({ success: false, message: "Please sign in again." });
+  }
+  setCurrentActor({ name: hit.member.name || hit.member.email, email: hit.member.email, role: hit.member.role as Role });
+  next();
+});
+
 type Builder = unknown | (() => unknown);
 const endpoints: Record<string, Builder> = {
   "config": config,
@@ -60,10 +75,8 @@ for (const [path, data] of Object.entries(endpoints)) {
 }
 
 /* ---------- pelaku + izin ---------- */
-function actorOf(req: Request): Actor | undefined {
-  const email = String(req.headers["x-user-email"] ?? "").trim().toLowerCase();
-  const m = members.find((x) => x.email.toLowerCase() === email && x.status === "active");
-  return m ? { name: m.name || m.email, email: m.email, role: m.role as Role } : undefined;
+function actorOf(_req: Request): Actor | undefined {
+  return currentActor(); // sudah diisi middleware di atas
 }
 
 type Handler = (actor: Actor, req: Request) => Result<unknown>;
@@ -81,11 +94,13 @@ function mutation(method: "post" | "patch" | "put" | "delete", path: string, per
 }
 
 /* ---------- Sales ---------- */
+mutation("post", "sales/customers", "sales:manage", (a, r) => act.createCustomer(a, body(r)));
 mutation("post", "sales/orders", "sales:create", (a, r) => act.createOrder(a, body(r)));
 mutation("patch", "sales/orders/:id/status", "sales:manage", (a, r) => act.setOrderStatus(a, String(r.params.id), body(r).to));
 mutation("post", "sales/orders/:id/payments", "sales:payment", (a, r) => act.recordOrderPayment(a, String(r.params.id), body(r)));
 
 /* ---------- Purchasing ---------- */
+mutation("post", "purchasing/suppliers", "purchasing:manage", (a, r) => act.createSupplier(a, body(r)));
 mutation("post", "purchasing/orders", "purchasing:create", (a, r) => act.createPurchaseOrder(a, body(r)));
 mutation("patch", "purchasing/orders/:id/status", "purchasing:manage", (a, r) => act.setPurchaseStatus(a, String(r.params.id), body(r).to));
 mutation("post", "purchasing/orders/:id/receipts", "purchasing:receive", (a, r) => act.receiveGoods(a, String(r.params.id), body(r)));
@@ -116,7 +131,7 @@ mutation("put", "team/permissions", "team:roles", (a, r) => act.savePermissions(
 
 /* ---------- Settings ---------- */
 mutation("put", "settings/company", "settings:company", (a, r) => act.saveCompany(a, body(r)));
-mutation("put", "settings/theme", "settings:view", (a, r) => act.saveTheme(a, body(r)));
+mutation("put", "settings/theme", "settings:company", (a, r) => act.saveTheme(a, body(r)));
 
 /* ---------- Akun sendiri (Profile, Notifications) ---------- */
 mutation("put", "me/notifications", "settings:view", (a, r) => act.saveNotificationPrefs(a, body(r)));

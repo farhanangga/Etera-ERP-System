@@ -7,4 +7,8 @@ export const passwords: Record<string, string> = {
   "manager@etera.app": "Etera123",
   "finance@etera.app": "Etera123",
   "staff@etera.app": "Etera123",
+  // perusahaan kedua: Kopi Senja Roastery
+  "owner@kopisenja.id": "Etera123",
+  "manager@kopisenja.id": "Etera123",
+  "staff@kopisenja.id": "Etera123",
 };

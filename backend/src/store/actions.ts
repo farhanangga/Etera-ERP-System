@@ -10,8 +10,8 @@
    Untuk produksi: ganti isi tiap fungsi dengan query database di dalam transaksi; bentuk
    masukan dan hasilnya tidak perlu berubah.
    ===================================================================== */
-import type { Order, OrderStatus, PayMethod, Payment } from "../types/dashboard/sales";
-import type { PoStatus, PurchaseOrder, Receipt, SupplierPayment } from "../types/dashboard/purchasing";
+import type { Customer, Order, OrderStatus, PayMethod, Payment } from "../types/dashboard/sales";
+import type { PoStatus, PurchaseOrder, Receipt, Supplier, SupplierPayment } from "../types/dashboard/purchasing";
 import type { Txn } from "../types/dashboard/finance";
 import type { MovementType, Product } from "../types/dashboard/inventory";
 import type { Employee, EmpStatus, LeaveRequest, LeaveType } from "../types/dashboard/hr";
@@ -33,6 +33,7 @@ import {
   allocations,
   company,
   customerOf,
+  customers,
   employees,
   extraEvents,
   leaves,
@@ -55,7 +56,9 @@ import {
   salesPayments,
   stamps,
   stockOf,
+  theme,
   supplierOf,
+  suppliers,
   supplierPayments,
   warehouses,
   type Allocation,
@@ -229,6 +232,22 @@ export function recordOrderPayment(actor: Actor, orderId: string, b: PayInput): 
   return ok(pay);
 }
 
+/** Tambah pelanggan. Tempo minimal 1 hari: tempo 0 dipakai khusus untuk pelanggan "Walk-in". */
+export function createCustomer(actor: Actor, b: Record<string, unknown>): Result<Customer> {
+  const name = text(b.name, 80);
+  if (!name) return fail(400, "Enter the customer’s name.");
+  if (customers.some((c) => c.name.toLowerCase() === name.toLowerCase())) return fail(409, `${name} is already in your customers.`);
+  const phone = text(b.phone, 30);
+  if (phone && !/^\+?[\d\s()-]{6,20}$/.test(phone)) return fail(400, "Enter a valid phone number.");
+  if (typeof b.termDays !== "number" || !Number.isInteger(b.termDays) || b.termDays < 1 || b.termDays > 180) return fail(400, "Payment terms must be between 1 and 180 days.");
+  const n = Math.max(0, ...customers.map((c) => parseInt(c.id.replace(/\D/g, ""), 10) || 0)) + 1;
+  const customer: Customer = { id: `c${n}`, name, phone, city: text(b.city, 60), termDays: b.termDays };
+  customers.push(customer);
+  log(actor.name, `added customer ${name}`, "sales");
+  rebuild();
+  return ok(customer);
+}
+
 /* =====================================================================
    PURCHASING
    ===================================================================== */
@@ -261,6 +280,24 @@ export function createPurchaseOrder(actor: Actor, b: Record<string, unknown>): R
   stamp(po.id);
   rebuild();
   return ok(po);
+}
+
+/** Tambah supplier. Tempo 0 = bayar langsung. */
+export function createSupplier(actor: Actor, b: Record<string, unknown>): Result<Supplier> {
+  const name = text(b.name, 80);
+  if (!name) return fail(400, "Enter the supplier’s name.");
+  if (suppliers.some((s) => s.name.toLowerCase() === name.toLowerCase())) return fail(409, `${name} is already in your suppliers.`);
+  const phone = text(b.phone, 30);
+  if (phone && !/^\+?[\d\s()-]{6,20}$/.test(phone)) return fail(400, "Enter a valid phone number.");
+  if (typeof b.termDays !== "number" || !Number.isInteger(b.termDays) || b.termDays < 0 || b.termDays > 180) return fail(400, "Payment terms must be between 0 and 180 days.");
+  const lead = b.leadDays === undefined ? 3 : b.leadDays;
+  if (typeof lead !== "number" || !Number.isInteger(lead) || lead < 0 || lead > 90) return fail(400, "Delivery time must be between 0 and 90 days.");
+  const n = Math.max(0, ...suppliers.map((s) => parseInt(s.id.replace(/\D/g, ""), 10) || 0)) + 1;
+  const supplier: Supplier = { id: `s${n}`, name, phone, city: text(b.city, 60), termDays: b.termDays, leadDays: lead };
+  suppliers.push(supplier);
+  log(actor.name, `added supplier ${name}`, "purchasing");
+  rebuild();
+  return ok(supplier);
 }
 
 const receivedOf = (poId: string) => {
@@ -659,9 +696,9 @@ export function saveTheme(actor: Actor, b: Record<string, unknown>) {
   const light = themeData.light.find((t) => t.id === b.light);
   const dark = themeData.dark.find((t) => t.id === b.dark);
   if (!light || !dark || typeof b.darkMode !== "boolean") return fail(400, "Choose a valid theme.");
-  themeData.selected = { light: light.id, dark: dark.id, darkMode: b.darkMode };
+  Object.assign(theme, { light: light.id, dark: dark.id, darkMode: b.darkMode }); // objek tema perusahaan aktif
   log(actor.name, `changed the theme to ${(b.darkMode ? dark : light).name}`, "settings");
-  return ok({ selected: themeData.selected });
+  return ok({ selected: theme });
 }
 
 /* =====================================================================

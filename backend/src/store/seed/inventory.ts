@@ -17,7 +17,7 @@ import type { InventoryData } from "../../types/dashboard/inventory";
 const data: InventoryData = {
   pageSize: 50,
 
-  categories: ["Coffee", "Tea", "Sweeteners", "Honey", "Snacks"],
+  categories: ["Coffee", "Tea", "Sweeteners", "Honey", "Snacks", "General"],
   units: ["pack", "pcs", "kg", "bottle", "box"],
 
   // gudang pertama dianggap gudang utama

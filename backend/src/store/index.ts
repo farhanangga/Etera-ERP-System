@@ -1,53 +1,100 @@
 /* =====================================================================
-   SATU SUMBER DATA (single source of truth) untuk semua halaman dashboard.
+   SATU SUMBER DATA (single source of truth) untuk semua halaman dashboard, PER PERUSAHAAN.
 
-   Catatan dasar ada di src/store/seed/ (produk, pelanggan, supplier, order, PO,
-   pembayaran, karyawan, anggota tim). Riwayat bulan-bulan sebelumnya dibuat
-   deterministik oleh generate.ts. Semua yang lain DITURUNKAN dari sini:
+   Setiap perusahaan (workspace, lihat factories.ts) punya catatan dasarnya sendiri: produk,
+   pelanggan, supplier, order, PO, pembayaran, karyawan, anggota tim, izin, dan tema.
+   Semua yang lain DITURUNKAN dari catatan itu oleh rebuild():
 
      order penjualan  -> invoice (Finance), pembayaran -> kas masuk,
                          order terkirim -> stok keluar, penjualan -> Reports & Dashboard
      purchase order   -> bill (Finance), penerimaan -> stok masuk,
                          pembayaran supplier -> kas keluar
-     karyawan (HR)    -> nama anggota tim, akun login
+     karyawan (HR)    -> nama anggota tim
 
-   Jadi mengubah satu catatan di sini otomatis mengubah semua halaman yang memakainya.
+   Cara kerja banyak perusahaan: setiap request memanggil activate(id) lebih dulu (lihat
+   routes/dashboardRoutes.ts). Semua `export let` di bawah lalu menunjuk ke data perusahaan itu,
+   jadi kode lain (actions.ts, events.ts, data/dashboard/*) cukup membaca `orders`, `products`, dst.
+   tanpa tahu ada banyak perusahaan. Node memproses satu handler sinkron sampai selesai, sehingga
+   data dua perusahaan tidak pernah tercampur dalam satu request.
+   Untuk produksi: activate(id) menjadi "ambil data perusahaan dari database", dan tiap tabel
+   punya kolom company_id.
    ===================================================================== */
 import type { Order, Payment, PayStatus } from "../types/dashboard/sales";
-import type { PurchaseOrder, Receipt, SupplierPayment } from "../types/dashboard/purchasing";
-import type { FinDoc, Txn } from "../types/dashboard/finance";
+import type { PurchaseOrder, Receipt, SupplierPayment, Supplier } from "../types/dashboard/purchasing";
+import type { Account, FinDoc, Txn } from "../types/dashboard/finance";
 import type { Movement, Product } from "../types/dashboard/inventory";
+import type { Customer } from "../types/dashboard/sales";
 import type { Member } from "../types/dashboard/team";
+import type { Employee, LeaveRequest } from "../types/dashboard/hr";
+import type { CompanySettings, ThemeSelection } from "../types/dashboard/settings";
+import type { Permission, Role } from "../types/dashboard/shell";
 import seedSales from "./seed/sales";
-import seedPur from "./seed/purchasing";
-import seedFin from "./seed/finance";
 import seedInv from "./seed/inventory";
-import { members as seedMembers } from "./seed/members";
-import { employees as hrEmployees, leaves as hrLeaves } from "../data/dashboard/hr";
-import companyData from "../data/dashboard/settingsCompany";
-import { generateHistory, HISTORY_START } from "./generate";
+import { setHrData } from "../data/dashboard/hr";
+import { HISTORY_START } from "./generate";
 import { isBooked, isOpenBill, netOf, totalOf, unitsOf } from "./calc";
-import { addDays, clock, monthsBetween, prettyStamp, rng, weekday } from "./util";
+import { addDays, clock, prettyStamp, weekday } from "./util";
 import { payrollTotal } from "./payroll";
-import { payrollPaid } from "./payrollState";
+import { payrollPaid, setPayrollPaid } from "./payrollState";
 import { TODAY } from "./clock";
-import { VOLUME, applyVolume } from "./scale";
+import { blankWorkspace, demoWorkspace, kopiSenja, type Allocation, type ExtraEvent, type ManualMovement, type Workspace } from "./factories";
 
-applyVolume(); // skala usaha: lihat scale.ts
+export { TODAY, payrollPaid };
+export type { Allocation, ExtraEvent, ManualMovement, Workspace };
 
-export { TODAY };
+/* ---------- daftar perusahaan ---------- */
+const registry = new Map<string, Workspace>();
+/** Batas jumlah perusahaan (mengendalikan memori dan penyalahgunaan Sign Up). Atur lewat MAX_WORKSPACES. */
+export const MAX_WORKSPACES = Number(process.env.MAX_WORKSPACES) || 10;
+for (const w of [demoWorkspace(), kopiSenja()]) registry.set(w.id, w);
 
-/* ---------- pengaturan umum ---------- */
-export const company = companyData.company; // objek yang sama dengan Settings > Company (diubah di tempat)
-export let taxRate = company.taxRate / 100; // PPN, dipakai Sales dan Purchasing (dihitung ulang di rebuild)
+export const workspaceCount = () => registry.size;
+export const companyNameTaken = (name: string) => [...registry.values()].some((w) => w.company.name.trim().toLowerCase() === name.trim().toLowerCase());
+export const addWorkspace = (w: Workspace) => void registry.set(w.id, w);
+export const workspaceIdTaken = (id: string) => registry.has(id);
+
+/** Cari anggota (dan perusahaannya) dari email. Email unik di seluruh aplikasi. */
+export function findMemberAnywhere(email: string): { workspaceId: string; member: Member; companyName: string } | undefined {
+  const e = email.trim().toLowerCase();
+  for (const w of registry.values()) {
+    const member = w.members.find((m) => m.email.toLowerCase() === e);
+    if (member) return { workspaceId: w.id, member, companyName: w.company.name };
+  }
+  return undefined;
+}
+
+/* ---------- data perusahaan yang sedang aktif ---------- */
 export const methods = seedSales.methods;
 export const warehouses = seedInv.warehouses;
-export const products: Product[] = seedInv.products; // master produk: harga, modal, minimum, stok
-export const customers = seedSales.customers;
-export const suppliers = seedPur.suppliers;
-export const walkInId = customers.find((c) => c.termDays === 0)!.id;
-export const employees = hrEmployees;
-export const leaves = hrLeaves;
+export let activeWorkspaceId = "";
+export let company!: CompanySettings; // objek yang sama dengan Settings > Company (diubah di tempat)
+export let taxRate = 0.11; // PPN, dipakai Sales dan Purchasing (dihitung ulang di rebuild)
+export let accounts: Account[] = [];
+export let products: Product[] = []; // master produk: harga, modal, minimum, stok
+export let customers: Customer[] = [];
+export let suppliers: Supplier[] = [];
+export let walkInId = "";
+export let employees: Employee[] = [];
+export let leaves: LeaveRequest[] = [];
+export let orders: Order[] = [];
+export let salesPayments: Payment[] = [];
+export let purchaseOrders: PurchaseOrder[] = [];
+export let receipts: Receipt[] = [];
+export let supplierPayments: SupplierPayment[] = [];
+/** Transaksi kas yang dicatat tangan (biaya bulanan + yang dicatat di halaman Finance) */
+export let manualTxns: Txn[] = [];
+/** Pergerakan stok manual (penyesuaian, stok awal, transfer). Yang dari PO/order diturunkan otomatis. */
+export let manualMovements: ManualMovement[] = [];
+/** Dari gudang mana tiap order dikirim (hanya untuk order yang dikirim lewat aplikasi ini) */
+export let allocations = new Map<string, Allocation[]>();
+/** Jam pencatatan (HH:mm) untuk catatan yang dibuat lewat aplikasi: id -> jam. Dipakai store/events.ts */
+export let stamps = new Map<string, string>();
+/** Aktivitas yang tidak punya catatan sendiri (peran, pengaturan, akun). Dipakai store/events.ts */
+export let extraEvents: ExtraEvent[] = [];
+/** Anggota tim (master). Nama disamakan dengan data karyawan di rebuild() */
+export let memberStore: Member[] = [];
+export let permissions!: Record<Role, Permission[]>;
+export let theme!: ThemeSelection;
 
 export const productOf = (id: string) => products.find((p) => p.id === id);
 export const customerOf = (id: string) => customers.find((c) => c.id === id);
@@ -55,69 +102,53 @@ export const supplierOf = (id: string) => suppliers.find((s) => s.id === id);
 export const stockOf = (p: Product) => Object.values(p.stock).reduce((s, n) => s + n, 0);
 export const digits = (s: string) => s.replace(/\D/g, "");
 
-/** Produk yang dibeli dari tiap supplier: dari PO seed, sisanya menurut kategori */
-const supplierProducts: Record<string, string[]> = {};
-for (const po of seedPur.orders) for (const i of po.items) (supplierProducts[po.supplierId] ??= []).includes(i.productId) || supplierProducts[po.supplierId]!.push(i.productId);
-const byCategory: Record<string, string> = { Coffee: "s1", Tea: "s2", Sweeteners: "s3", Honey: "s4", Snacks: "s6" };
-for (const p of products) {
-  if (!Object.values(supplierProducts).some((l) => l.includes(p.id))) (supplierProducts[byCategory[p.category] ?? "s1"] ??= []).push(p.id);
+/** Jadikan perusahaan ini yang aktif. false = tidak ada perusahaan dengan id itu. */
+export function activate(id: string): boolean {
+  const w = registry.get(id);
+  if (!w) return false;
+  if (activeWorkspaceId === id) return true;
+  activeWorkspaceId = id;
+  company = w.company;
+  accounts = w.accounts;
+  products = w.products;
+  customers = w.customers;
+  suppliers = w.suppliers;
+  walkInId = w.customers.find((c) => c.termDays === 0)?.id ?? "";
+  employees = w.employees;
+  leaves = w.leaves;
+  setHrData(w.employees, w.leaves);
+  setPayrollPaid(w.payrollPaid);
+  orders = w.orders;
+  salesPayments = w.salesPayments;
+  purchaseOrders = w.purchaseOrders;
+  receipts = w.receipts;
+  supplierPayments = w.supplierPayments;
+  manualTxns = w.manualTxns;
+  manualMovements = w.manualMovements;
+  allocations = w.allocations;
+  stamps = w.stamps;
+  extraEvents = w.extraEvents;
+  memberStore = w.members;
+  permissions = w.permissions;
+  theme = w.theme;
+  rebuild();
+  return true;
 }
 
-/* ---------- catatan transaksi (MASTER, bisa diubah lewat store/actions.ts) ---------- */
-const gen = generateHistory({ volume: VOLUME, today: TODAY, taxRate, products, customers, suppliers, supplierProducts, seedOrders: seedSales.orders, seedPos: seedPur.orders });
-const byDateDesc = <T extends { date: string }>(key: (x: T) => string) => (a: T, b: T) => b.date.localeCompare(a.date) || key(b).localeCompare(key(a));
-
-export const orders: Order[] = [...gen.orders, ...seedSales.orders];
-export const salesPayments: Payment[] = [...gen.payments, ...seedSales.payments];
-export const purchaseOrders: PurchaseOrder[] = [...gen.pos, ...seedPur.orders];
-export const receipts: Receipt[] = [...gen.receipts, ...seedPur.receipts];
-export const supplierPayments: SupplierPayment[] = [...gen.supplierPayments, ...seedPur.payments];
-
-/** Jam pencatatan (HH:mm) untuk catatan yang dibuat lewat aplikasi: id -> jam. Dipakai store/events.ts */
-export const stamps = new Map<string, string>();
-
-/** Dari gudang mana tiap order dikirim (hanya untuk order yang dikirim lewat aplikasi ini) */
-export type Allocation = { productId: string; warehouseId: string; qty: number };
-export const allocations = new Map<string, Allocation[]>();
-
-/** Penggajian yang sudah dibayar: { "2026-11": { date, by, amount } } (disimpan di payrollState.ts) */
-export { payrollPaid };
-
-/** Pergerakan stok manual (penyesuaian, stok awal, transfer). Yang dari PO/order diturunkan otomatis. */
-export type ManualMovement = Movement & { at?: string };
-export const manualMovements: ManualMovement[] = seedInv.movements.filter((m) => !/^(PO|SO)-/.test(m.ref));
-
-/** Aktivitas yang tidak punya catatan sendiri (peran, pengaturan, akun). Dipakai store/events.ts */
-export type ExtraEvent = { at: string; who: string; text: string; module: "inventory" | "sales" | "purchasing" | "finance" | "hr" | "team" | "settings" | "account" };
-export const extraEvents: ExtraEvent[] = [];
-
-/** Anggota tim (master). Nama disamakan dengan data karyawan di rebuild() */
-const memberRecords: Member[] = seedMembers.map((m) => ({ ...m }));
-export const memberStore = memberRecords;
+/** Buat perusahaan baru (Sign Up) dan daftarkan. */
+export function createCompany(o: { companyName: string; ownerName: string; ownerEmail: string; industry?: string }): string {
+  const slug = o.companyName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "company";
+  let id = slug;
+  for (let n = 2; registry.has(id); n++) id = `${slug}-${n}`;
+  addWorkspace(blankWorkspace({ id, ...o }));
+  return id;
+}
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5)) - 1]!} ${month.slice(0, 4)}`;
 
-/* ---------- biaya bulanan tanpa dokumen ----------
-   Gaji bulan berjalan TIDAK diambil dari seed: dicatat saat payroll di halaman HR ditandai lunas,
-   jumlahnya sama dengan total payroll di HR. Bulan-bulan sebelumnya memakai data contoh. */
-const seedManual = seedFin.txns.filter((t) => !t.docId && t.type === "out" && !(t.category === "Salaries" && t.date.startsWith(TODAY.slice(0, 7))));
-const firstManualMonth = seedManual.reduce((a, t) => (t.date.slice(0, 7) < a ? t.date.slice(0, 7) : a), TODAY.slice(0, 7));
-const expenseRand = rng(4417);
-const monthlyExpenses: Txn[] = monthsBetween(HISTORY_START.slice(0, 7), addDays(`${firstManualMonth}-01`, -1).slice(0, 7)).flatMap((m) => {
-  const name = MONTH_NAMES[Number(m.slice(5)) - 1]!;
-  return [
-    { id: `mx-${m}-rent`, date: `${m}-03`, accountId: "a2", type: "out" as const, amount: 12000000, category: "Rent", note: `${name} store rent`, by: "Rina Pratama" },
-    { id: `mx-${m}-util`, date: `${m}-07`, accountId: "a3", type: "out" as const, amount: 1350000 + expenseRand.int(0, 25) * 10000, category: "Utilities", note: "Electricity and internet", by: "Dedi Kurniawan" },
-    { id: `mx-${m}-trans`, date: `${m}-14`, accountId: "a1", type: "out" as const, amount: 550000 + expenseRand.int(0, 20) * 10000, category: "Transport", note: "Delivery fuel", by: "Dedi Kurniawan" },
-    { id: `mx-${m}-sal`, date: `${m}-25`, accountId: "a2", type: "out" as const, amount: payrollTotal(m).net, category: "Salaries", note: `Staff salaries, ${name}`, by: "Rina Pratama" },
-    { id: `mx-${m}-pack`, date: `${m}-27`, accountId: "a1", type: "out" as const, amount: 280000 + expenseRand.int(0, 16) * 10000, category: "Packaging", note: "Packaging supplies", by: "Dedi Kurniawan" },
-  ];
-});
-/** Transaksi kas yang dicatat tangan (biaya bulanan contoh + yang dicatat di halaman Finance) */
-export const manualTxns: Txn[] = [...monthlyExpenses, ...seedManual];
+const byDateDesc = <T extends { date: string }>(key: (x: T) => string) => (a: T, b: T) => b.date.localeCompare(a.date) || key(b).localeCompare(key(a));
 
-export const accounts = seedFin.accounts;
 /** Pembayaran masuk ke rekening/kas sesuai metodenya (bila tidak memilih rekening sendiri) */
 export const accountByMethod = { cash: "a1", transfer: "a2", card: "a3", qris: "a4" } as const;
 export const methodByAccount: Record<string, "cash" | "transfer" | "card" | "qris"> = { a1: "cash", a2: "transfer", a3: "card", a4: "qris" };
@@ -172,7 +203,7 @@ function weeklySweeps(list: Txn[]): Txn[] {
       const week = list.filter((t) => t.accountId === id && t.date >= from && t.date <= friday);
       const net = week.reduce((s, t) => s + (t.type === "in" ? t.amount : -t.amount), 0);
       if (net <= 0) continue;
-      const base = { date: friday, category: TRANSFER, note: SWEEP_NOTE[id]!, by: "Dedi Kurniawan", amount: net };
+      const base = { date: friday, category: TRANSFER, note: SWEEP_NOTE[id]!, by: memberStore.find((m) => m.role === "owner")?.name ?? "Owner", amount: net };
       out.push({ ...base, id: `tx-sweep-${friday}-${id}-out`, accountId: id, type: "out" }, { ...base, id: `tx-sweep-${friday}-${id}-in`, accountId: "a2", type: "in" });
     }
   }
@@ -256,7 +287,7 @@ export function rebuild() {
     const alloc = allocations.get(o.id);
     for (const i of o.items) {
       const parts = alloc?.filter((a) => a.productId === i.productId) ?? [{ productId: i.productId, warehouseId: walk ? "store" : "main", qty: i.qty }];
-      for (const a of parts) all.push({ id: `mv-${o.id}-${i.productId}-${a.warehouseId}`, at: `${o.date}T${t}`, date: prettyStamp(o.date, t), productId: i.productId, product: productOf(i.productId)?.name ?? i.productId, type: "out", qty: -a.qty, warehouseId: a.warehouseId, ref: o.number, by: walk ? o.createdBy : "Sari Wulandari" });
+      for (const a of parts) all.push({ id: `mv-${o.id}-${i.productId}-${a.warehouseId}`, at: `${o.date}T${t}`, date: prettyStamp(o.date, t), productId: i.productId, product: productOf(i.productId)?.name ?? i.productId, type: "out", qty: -a.qty, warehouseId: a.warehouseId, ref: o.number, by: o.createdBy });
     }
   }
   for (const m of manualMovements) {
@@ -270,7 +301,7 @@ export function rebuild() {
   recentMovements = all.filter((m) => m.at.slice(0, 10) >= addDays(TODAY, -60)).map(({ at: _at, ...m }) => m);
 
   /* Team: nama anggota mengikuti data karyawan (HR) bila emailnya sama */
-  members = memberRecords.map((m) => {
+  members = memberStore.map((m) => {
     const e = employees.find((x) => x.email.toLowerCase() === m.email.toLowerCase());
     return e && m.status !== "invited" ? { ...m, name: e.name } : m;
   });
@@ -278,5 +309,3 @@ export function rebuild() {
 
 /** Total payroll bersih bulan ini (sama dengan yang dihitung halaman HR) */
 export const payrollNet = (month: string) => payrollTotal(month).net;
-
-rebuild();

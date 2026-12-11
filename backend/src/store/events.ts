@@ -6,6 +6,7 @@ import {
   TODAY,
   bills,
   extraEvents,
+  memberStore,
   stamps,
   customerOf,
   employees,
@@ -57,8 +58,8 @@ export function getEvents(): Event[] {
     let base = mins(stamped ?? clock(o.id));
     if (o.date === TODAY && !stamped) base = 8 * 60 + (base % 80); // hari ini: mulai pagi supaya langkah berikutnya masih sebelum "sekarang"
     add(o.date, hhmm(base), o.createdBy, `created order ${o.number}`, "sales", false);
-    if (o.status !== "draft" && o.status !== "cancelled") add(o.date, hhmm(stamped ? base : base + 25), "Dewi Anggraini", `confirmed order ${o.number}`, "sales", false);
-    if (o.status === "shipped" || o.status === "completed") add(o.date, hhmm(stamped ? base : base + 120), "Sari Wulandari", `packed order ${o.number}`, "sales", false);
+    if (o.status !== "draft" && o.status !== "cancelled") add(o.date, hhmm(stamped ? base : base + 25), o.createdBy, `confirmed order ${o.number}`, "sales", false);
+    if (o.status === "shipped" || o.status === "completed") add(o.date, hhmm(stamped ? base : base + 120), o.createdBy, `packed order ${o.number}`, "sales", false);
     if (o.status === "cancelled") add(o.date, hhmm(stamped ? base : base + 40), o.createdBy, `cancelled order ${o.number}`, "sales", false);
   }
   for (const p of salesPayments) {
@@ -86,7 +87,7 @@ export function getEvents(): Event[] {
     if (l.decidedBy && e) add(l.requestedOn, clock(l.id), l.decidedBy, `${l.status === "approved" ? "approved" : "declined"} a leave request from ${e.name}`, "hr");
   }
   for (const m of members) {
-    if (m.status === "invited" && m.invitedOn) add(m.invitedOn, clock(m.id), "Rina Pratama", `invited ${m.email}`, "team");
+    if (m.status === "invited" && m.invitedOn) add(m.invitedOn, clock(m.id), memberStore.find((x) => x.role === "owner")?.name ?? "Owner", `invited ${m.email}`, "team");
   }
 
   for (const e of extraEvents) add(e.at.slice(0, 10), e.at.slice(11, 16), e.who, e.text, e.module, false);

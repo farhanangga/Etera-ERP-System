@@ -1,6 +1,6 @@
 /* Hitungan gaji yang SAMA dengan components/hr/helpers.ts (payrollOf) di frontend. */
-import { employees, leaves } from "../data/dashboard/hr";
-import type { Employee, PayrollRow } from "../types/dashboard/hr";
+import { employees as liveEmployees, leaves as liveLeaves } from "../data/dashboard/hr";
+import type { Employee, LeaveRequest, PayrollRow } from "../types/dashboard/hr";
 import { monthBounds, weekdaysBetween } from "./util";
 
 /** Aturan gaji (sama dengan yang dikirim ke halaman HR) */
@@ -9,7 +9,7 @@ export const PAYROLL_RULES = {
   socialRate: 0.04, // potongan jaminan sosial karyawan. Sesuaikan dengan aturan BPJS yang berlaku.
 };
 
-export function payrollOf(e: Employee, month: string): PayrollRow {
+export function payrollOf(e: Employee, month: string, leaves: LeaveRequest[] = liveLeaves): PayrollRow {
   const { start, end } = monthBounds(month);
   const unpaidDays = leaves
     .filter((l) => l.employeeId === e.id && l.type === "unpaid" && l.status === "approved" && l.from <= end && l.to >= start)
@@ -21,7 +21,7 @@ export function payrollOf(e: Employee, month: string): PayrollRow {
 }
 
 /** Total gaji bersih semua karyawan aktif untuk satu bulan */
-export function payrollTotal(month: string) {
-  const rows = employees.filter((e) => e.status === "active").map((e) => payrollOf(e, month));
+export function payrollTotal(month: string, employees: Employee[] = liveEmployees, leaves: LeaveRequest[] = liveLeaves) {
+  const rows = employees.filter((e) => e.status === "active").map((e) => payrollOf(e, month, leaves));
   return { rows, net: rows.reduce((s, r) => s + r.net, 0) };
 }

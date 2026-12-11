@@ -27,6 +27,8 @@ export type NotificationsData = {
 };
 
 /* ---------- perusahaan ---------- */
+export type ThemeSelection = { light: string; dark: string; darkMode: boolean };
+
 export type CompanySettings = {
   name: string;
   address: string;
@@ -37,6 +39,7 @@ export type CompanySettings = {
   taxRate: number; // PPN (%)
   invoicePrefix: string;
   currency: string;
+  industry?: string; // diisi saat Sign Up
 };
 
 export type CompanyData = {
@@ -78,7 +81,7 @@ export type ThemePreset = {
 export type ThemeData = {
   light: ThemePreset[];
   dark: ThemePreset[];
-  selected: { light: string; dark: string; darkMode: boolean };
+  selected: ThemeSelection;
 };
 
 /* ---------- informasi website ---------- */

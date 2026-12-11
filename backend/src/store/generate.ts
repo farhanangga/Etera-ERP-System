@@ -19,7 +19,8 @@ const trendOf = (month: string) => TREND[month] ?? 1;
 const POPULARITY: Record<string, number> = { p1: 78, p2: 62, p3: 44, p4: 70, p5: 52, p6: 84, p7: 36, p8: 110, p9: 46, p10: 24, p11: 30, p12: 38, p13: 96, p14: 64, p15: 72 };
 /** Bobot pelanggan B2B (selaras dengan porsi pendapatan di Reports) */
 const CUSTOMER_WEIGHT: Record<string, number> = { "CV Maju Bersama": 17, "Toko Sinar Jaya": 13, "Resto Nusantara": 11, "Minimarket Berkah": 9, "Kafe Senja": 7, "Bakery Roti Hangat": 5, "Warung Bu Ani": 4 };
-const B2B_CREATORS = ["Dewi Anggraini", "Sari Wulandari", "Dewi Anggraini", "Budi Santoso"] as const;
+const DEFAULT_PEOPLE = { sellers: ["Dewi Anggraini", "Sari Wulandari", "Dewi Anggraini", "Budi Santoso"], cashier: "Lina Marlina", finance: "Dedi Kurniawan", buyer: "Dewi Anggraini", packer: "Sari Wulandari" };
+export type People = typeof DEFAULT_PEOPLE;
 
 export type GenInput = {
   /** pengali jumlah barang per order (skala usaha, lihat scale.ts) */
@@ -33,6 +34,8 @@ export type GenInput = {
   supplierProducts: Record<string, string[]>;
   seedOrders: Order[];
   seedPos: PurchaseOrder[];
+  /** siapa yang tercatat membuat transaksi (default: tim Toko Rina) */
+  people?: People;
 };
 
 export type GenOutput = {
@@ -48,6 +51,7 @@ const nextBusinessDay = (d: string) => (isWeekend(d) ? addDays(d, weekday(d) ===
 
 export function generateHistory(input: GenInput): GenOutput {
   const { volume, today, taxRate, products, customers, suppliers, supplierProducts, seedOrders, seedPos } = input;
+  const people = input.people ?? DEFAULT_PEOPLE;
   const r = rng(20261127);
   const walkIn = customers.find((c) => c.termDays === 0)!;
   const b2b = customers.filter((c) => c.id !== walkIn.id);
@@ -84,12 +88,12 @@ export function generateHistory(input: GenInput): GenOutput {
         items,
         discount: r.next() < 0.08 ? r.pick([50000, 100000]) * volume : 0,
         note: "",
-        createdBy: r.pick(B2B_CREATORS),
+        createdBy: r.pick(people.sellers),
       });
     }
   }
   b2bDrafts.sort((a, b) => a.date.localeCompare(b.date));
-  const firstNo = Math.min(...seedOrders.map((o) => numberOf(o.number))) - b2bDrafts.length;
+  const firstNo = (seedOrders.length ? Math.min(...seedOrders.map((o) => numberOf(o.number))) : 1000) - b2bDrafts.length;
   const orders: Order[] = [];
   const payments: Payment[] = [];
   b2bDrafts.forEach((d, i) => {
@@ -112,7 +116,7 @@ export function generateHistory(input: GenInput): GenOutput {
       amount: mayStayOpen && roll < 0.15 ? Math.round((total * 0.5) / 1000) * 1000 : total,
       method,
       ref: method === "transfer" ? `TRF-${9000 + i}` : method === "qris" ? `QRIS-${9000 + i}` : "",
-      by: method === "transfer" ? "Dedi Kurniawan" : "Sari Wulandari",
+      by: method === "transfer" ? people.finance : people.packer,
     });
   });
 
@@ -133,7 +137,7 @@ export function generateHistory(input: GenInput): GenOutput {
       items,
       discount: 0,
       note: "Daily walk-in sales",
-      createdBy: "Lina Marlina",
+      createdBy: people.cashier,
     };
     orders.push(o);
     const method: PayMethod = r.weighted<PayMethod>(["cash", "qris", "card"], (m) => (m === "cash" ? 45 : m === "qris" ? 40 : 15));
@@ -145,7 +149,7 @@ export function generateHistory(input: GenInput): GenOutput {
       amount: totalOf(o, taxRate),
       method,
       ref: method === "qris" ? `QRIS-${ymd}` : method === "card" ? `EDC-${ymd}` : "",
-      by: "Lina Marlina",
+      by: people.cashier,
     });
   }
 
@@ -176,12 +180,12 @@ export function generateHistory(input: GenInput): GenOutput {
         items,
         discount: 0,
         note: "Monthly restock",
-        createdBy: "Dewi Anggraini",
+        createdBy: people.buyer,
       });
     });
   }
   poDrafts.sort((a, b) => a.date.localeCompare(b.date));
-  const firstPoNo = Math.min(...seedPos.map((o) => numberOf(o.number))) - poDrafts.length;
+  const firstPoNo = (seedPos.length ? Math.min(...seedPos.map((o) => numberOf(o.number))) : 2000) - poDrafts.length;
   const pos: PurchaseOrder[] = [];
   const receipts: Receipt[] = [];
   const supplierPayments: SupplierPayment[] = [];
@@ -189,9 +193,9 @@ export function generateHistory(input: GenInput): GenOutput {
     const no = firstPoNo + i;
     const po: PurchaseOrder = { ...d, id: `po${no}`, number: `PO-${no}` };
     pos.push(po);
-    receipts.push({ id: `rc-${po.id}`, poId: po.id, date: po.expectedDate, warehouseId: "main", by: "Dewi Anggraini", lines: po.items.map((x) => ({ productId: x.productId, qty: x.qty })) });
+    receipts.push({ id: `rc-${po.id}`, poId: po.id, date: po.expectedDate, warehouseId: "main", by: people.buyer, lines: po.items.map((x) => ({ productId: x.productId, qty: x.qty })) });
     if (po.dueDate <= today) {
-      supplierPayments.push({ id: `pp-${po.id}`, poId: po.id, date: po.dueDate, amount: totalOf(po, taxRate), method: "transfer", ref: `TRF-${8000 + i}`, by: "Dedi Kurniawan" });
+      supplierPayments.push({ id: `pp-${po.id}`, poId: po.id, date: po.dueDate, amount: totalOf(po, taxRate), method: "transfer", ref: `TRF-${8000 + i}`, by: people.finance });
     }
   });
 
