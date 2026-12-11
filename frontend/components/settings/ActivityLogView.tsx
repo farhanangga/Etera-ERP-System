@@ -63,10 +63,10 @@ function ActivityLog({ data }: { data: ActivityData }) {
             </option>
           ))}
         </Select>
-        {!seeAll && <p className="text-xs font-semibold text-[#5d4a52] sm:ml-auto">Showing your own activity only.</p>}
+        {!seeAll && <p className="text-xs font-semibold text-[color:var(--muted)] sm:ml-auto">Showing your own activity only.</p>}
       </div>
 
-      <div className="overflow-hidden rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
         {slice.length === 0 ? (
           <Empty
             title="No activity found"
@@ -80,19 +80,19 @@ function ActivityLog({ data }: { data: ActivityData }) {
               return (
                 <Fragment key={e.id}>
                   {newDay && (
-                    <li className={`bg-[#1f1218]/[0.04] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#5d4a52] sm:px-6 ${i > 0 ? "border-t border-[#1f1218]/10" : ""}`}>
+                    <li className={`bg-[color:var(--ink)]/[0.04] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[color:var(--muted)] sm:px-6 ${i > 0 ? "border-t border-[color:var(--ink)]/10" : ""}`}>
                       {dayLabel(e.time)}
                     </li>
                   )}
-                  <li className="flex items-center gap-3 border-t border-[#1f1218]/10 px-5 py-3.5 first:border-t-0 sm:gap-4 sm:px-6">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ff9d66]/25 text-xs font-black">{initials(e.who)}</span>
+                  <li className="flex items-center gap-3 border-t border-[color:var(--ink)]/10 px-5 py-3.5 first:border-t-0 sm:gap-4 sm:px-6">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/25 text-xs font-black">{initials(e.who)}</span>
                     <p className="min-w-0 flex-1 text-sm leading-snug">
                       <b>{e.who}</b> {e.text}
                     </p>
                     <span className="hidden sm:block">
                       <Chip tone="soft">{labels[e.module] ?? e.module}</Chip>
                     </span>
-                    <time dateTime={e.time} className="w-11 shrink-0 text-right text-xs font-semibold text-[#5d4a52]">
+                    <time dateTime={e.time} className="w-11 shrink-0 text-right text-xs font-semibold text-[color:var(--muted)]">
                       {clock(e.time)}
                     </time>
                   </li>

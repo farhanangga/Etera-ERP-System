@@ -7,21 +7,21 @@ import { Container, SectionHeading } from "@/components/ui/Section";
 // Komposisi warna: putih (Starter), oranye (Business), coklat (Enterprise)
 const tones = {
   white: {
-    card: "border-[#1f1218]/10 bg-white text-[#1f1218] shadow-sm hover:border-[#ff9d66] hover:shadow-[0_24px_44px_-24px_rgba(31,18,24,.4)]",
-    muted: "text-[#5d4a52]",
-    check: "bg-[#ff9d66] text-[#1f1218]",
+    card: "border-[color:var(--ink)]/10 bg-[color:var(--surface)] text-[color:var(--ink)] shadow-sm hover:border-[color:var(--accent)] hover:shadow-[0_24px_44px_-24px_rgba(31,18,24,.4)]",
+    muted: "text-[color:var(--muted)]",
+    check: "bg-[color:var(--accent)] text-[color:var(--on-accent)]",
     button: "dark",
   },
   orange: {
-    card: "border-[#ff9d66] bg-[#ff9d66] text-[#1f1218] hover:shadow-[0_28px_50px_-22px_rgba(255,157,102,.95)]",
-    muted: "text-[#1f1218]/80",
-    check: "bg-[#1f1218] text-[#ff9d66]",
+    card: "border-[color:var(--accent)] bg-[color:var(--accent)] text-[color:var(--on-accent)] hover:shadow-[0_28px_50px_-22px_rgba(255,157,102,.95)]",
+    muted: "text-[color:var(--ink)]/80",
+    check: "bg-[color:var(--brand)] text-[color:var(--accent)]",
     button: "light",
   },
   brown: {
-    card: "border-[#1f1218] bg-[#1f1218] text-white hover:shadow-[0_28px_50px_-24px_rgba(31,18,24,.7)]",
-    muted: "text-[#e3cdd4]",
-    check: "bg-[#ff9d66] text-[#1f1218]",
+    card: "border-[color:var(--ink)] bg-[color:var(--brand)] text-white hover:shadow-[0_28px_50px_-24px_rgba(31,18,24,.7)]",
+    muted: "text-[color:var(--line)]",
+    check: "bg-[color:var(--accent)] text-[color:var(--on-accent)]",
     button: "accent",
   },
 } as const;
@@ -40,7 +40,7 @@ export default function Pricing() {
                   className={`relative flex h-full flex-col rounded-[28px] border p-8 transition-all duration-300 hover:-translate-y-2 ${t.card}`}
                 >
                   {p.tone === "orange" && (
-                    <span className="absolute right-6 top-6 rounded-full bg-[#1f1218] px-3 py-1 text-xs font-semibold text-white">
+                    <span className="absolute right-6 top-6 rounded-full bg-[color:var(--brand)] px-3 py-1 text-xs font-semibold text-white">
                       Most popular
                     </span>
                   )}

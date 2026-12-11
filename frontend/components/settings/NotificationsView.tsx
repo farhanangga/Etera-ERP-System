@@ -52,7 +52,7 @@ function NotificationsForm({ data }: { data: NotificationsData }) {
       <Card title="Notification preferences" text="Choose what you’re told about, and where. Only events relevant to your role are listed.">
         <form onSubmit={savePrefs}>
           {events.length === 0 ? (
-            <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold text-[#5d4a52]">There are no notifications for your role yet.</p>
+            <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold text-[color:var(--muted)]">There are no notifications for your role yet.</p>
           ) : (
             <div className="overflow-x-auto">
               <div className="md:hidden">
@@ -60,20 +60,20 @@ function NotificationsForm({ data }: { data: NotificationsData }) {
                   {(["inApp", "email"] as NotifChannel[]).map((ch) => {
                     const all = events.every((n) => prefsDraft[n.id][ch]);
                     return (
-                      <button key={ch} type="button" onClick={() => setAllPrefs(ch, !all)} className="text-[#e8641f] hover:underline">
+                      <button key={ch} type="button" onClick={() => setAllPrefs(ch, !all)} className="text-[color:var(--accent-strong)] hover:underline">
                         {ch === "inApp" ? "In-app" : "Email"}: {all ? "turn all off" : "turn all on"}
                       </button>
                     );
                   })}
                 </div>
-                <ul className="divide-y divide-[#1f1218]/10 border-t border-[#1f1218]/10">
+                <ul className="divide-y divide-[color:var(--ink)]/10 border-t border-[color:var(--ink)]/10">
                   {events.map((n) => (
                     <li key={n.id} className="py-4">
                       <b className="block">{n.label}</b>
-                      <span className="block text-xs text-[#5d4a52]">{n.description}</span>
+                      <span className="block text-xs text-[color:var(--muted)]">{n.description}</span>
                       <div className="mt-3 flex items-center gap-6">
                         {(["inApp", "email"] as NotifChannel[]).map((ch) => (
-                          <span key={ch} className="flex items-center gap-2 text-xs font-bold text-[#5d4a52]">
+                          <span key={ch} className="flex items-center gap-2 text-xs font-bold text-[color:var(--muted)]">
                             <Toggle checked={prefsDraft[n.id][ch]} onChange={(v) => setPref(n.id, ch, v)} label={`${n.label} – ${ch === "inApp" ? "in-app" : "email"}`} />
                             {ch === "inApp" ? "In-app" : "Email"}
                           </span>
@@ -85,14 +85,14 @@ function NotificationsForm({ data }: { data: NotificationsData }) {
               </div>
               <table className="hidden w-full min-w-[520px] text-left text-sm md:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-2 pr-3">Event</th>
                     {(["inApp", "email"] as NotifChannel[]).map((ch) => {
                       const all = events.every((n) => prefsDraft[n.id][ch]);
                       return (
                         <th key={ch} className="w-28 px-3 py-2 text-center">
                           <span className="block">{ch === "inApp" ? "In-app" : "Email"}</span>
-                          <button type="button" onClick={() => setAllPrefs(ch, !all)} className="mt-1 text-[11px] font-bold normal-case tracking-normal text-[#e8641f] hover:underline">
+                          <button type="button" onClick={() => setAllPrefs(ch, !all)} className="mt-1 text-[11px] font-bold normal-case tracking-normal text-[color:var(--accent-strong)] hover:underline">
                             {all ? "Turn all off" : "Turn all on"}
                           </button>
                         </th>
@@ -102,10 +102,10 @@ function NotificationsForm({ data }: { data: NotificationsData }) {
                 </thead>
                 <tbody>
                   {events.map((n) => (
-                    <tr key={n.id} className="border-t border-[#1f1218]/10">
+                    <tr key={n.id} className="border-t border-[color:var(--ink)]/10">
                       <td className="py-4 pr-3">
                         <b className="block">{n.label}</b>
-                        <span className="text-xs text-[#5d4a52]">{n.description}</span>
+                        <span className="text-xs text-[color:var(--muted)]">{n.description}</span>
                       </td>
                       {(["inApp", "email"] as NotifChannel[]).map((ch) => (
                         <td key={ch} className="px-3 py-4">

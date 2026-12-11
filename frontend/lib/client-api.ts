@@ -2,11 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
-import { readSession } from "@/lib/session";
 
 /* Pengirim aksi dari browser ke backend (lewat app/api/dashboard/[...path]/route.ts).
-   Semua halaman dashboard memakai ini untuk menyimpan perubahan. Backend memeriksa
-   masukan dan izin, lalu halaman diambil ulang (router.refresh) supaya semua angka
+   Semua halaman dashboard memakai ini untuk menyimpan perubahan. Server memeriksa
+   masukan, perusahaan, dan izin, lalu halaman diambil ulang (router.refresh) supaya semua angka
    berasal dari server, bukan dari salinan di browser. */
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -15,7 +14,7 @@ export async function sendApi<T = unknown>(method: "GET" | "POST" | "PATCH" | "P
   try {
     const res = await fetch(`/api/dashboard/${path}`, {
       method,
-      headers: { "Content-Type": "application/json", "x-user-email": readSession()?.email ?? "" },
+      headers: { "Content-Type": "application/json" }, // akun diketahui server dari cookie sesi
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json = (await res.json().catch(() => null)) as { success?: boolean; data?: T; message?: string } | null;

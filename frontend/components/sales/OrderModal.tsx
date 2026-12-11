@@ -41,11 +41,11 @@ export default function OrderModal({ calc, customer, products, payments, methods
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="leading-tight">
             <p className="text-lg font-black">{customer?.name ?? "Unknown customer"}</p>
-            <p className="mt-0.5 text-sm text-[#5d4a52]">
+            <p className="mt-0.5 text-sm text-[color:var(--muted)]">
               {customer?.city}
               {customer?.phone ? ` · ${customer.phone}` : ""}
             </p>
-            <p className="mt-0.5 text-xs text-[#5d4a52]">
+            <p className="mt-0.5 text-xs text-[color:var(--muted)]">
               Ordered {fmtDate(order.date)} · Due {fmtDate(order.dueDate)} · by {order.createdBy}
             </p>
           </div>
@@ -69,21 +69,21 @@ export default function OrderModal({ calc, customer, products, payments, methods
                 <span className="flex flex-col items-center gap-1.5">
                   <span
                     className={`grid h-8 w-8 place-items-center rounded-full text-xs font-black transition-colors duration-300 ${
-                      i < idx ? "bg-[#1f1218] text-[#ff9d66]" : i === idx ? "bg-[#ff9d66]" : "bg-[#1f1218]/[0.08] text-[#5d4a52]"
+                      i < idx ? "bg-[color:var(--brand)] text-[color:var(--accent)]" : i === idx ? "bg-[color:var(--accent)]" : "bg-[color:var(--ink)]/[0.08] text-[color:var(--muted)]"
                     }`}
                   >
                     {i < idx ? <Icon name="check" className="h-4 w-4" /> : i + 1}
                   </span>
-                  <span className={`text-[11px] font-bold ${i <= idx ? "" : "text-[#5d4a52]"}`}>{orderMeta[s].label}</span>
+                  <span className={`text-[11px] font-bold ${i <= idx ? "" : "text-[color:var(--muted)]"}`}>{orderMeta[s].label}</span>
                 </span>
-                {i < flow.length - 1 && <span aria-hidden className={`mx-2 mb-5 h-0.5 flex-1 rounded-full ${i < idx ? "bg-[#1f1218]" : "bg-[#1f1218]/10"}`} />}
+                {i < flow.length - 1 && <span aria-hidden className={`mx-2 mb-5 h-0.5 flex-1 rounded-full ${i < idx ? "bg-[color:var(--brand)]" : "bg-[color:var(--ink)]/10"}`} />}
               </li>
             ))}
           </ol>
         )}
 
         {/* item */}
-        <div className="overflow-x-auto rounded-xl border border-[#1f1218]/10">
+        <div className="overflow-x-auto rounded-xl border border-[color:var(--ink)]/10">
           <MobileList label="Order items" from="sm">
             {order.items.map((it) => {
               const p = nameOf(it.productId);
@@ -94,7 +94,7 @@ export default function OrderModal({ calc, customer, products, payments, methods
                     subtitle={p?.sku}
                     aside={<b className="font-bold tabular-nums">{idr(it.qty * it.price)}</b>}
                   />
-                  <p className="mt-1.5 text-xs tabular-nums text-[#5d4a52]">
+                  <p className="mt-1.5 text-xs tabular-nums text-[color:var(--muted)]">
                     {it.qty} {p?.unit} × {idr(it.price)}
                   </p>
                 </MobileItem>
@@ -103,7 +103,7 @@ export default function OrderModal({ calc, customer, products, payments, methods
           </MobileList>
           <table className="hidden w-full min-w-[460px] text-left text-sm sm:table">
             <thead>
-              <tr className="bg-[#1f1218]/[0.04] text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+              <tr className="bg-[color:var(--ink)]/[0.04] text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                 <th className="py-2.5 pl-4 pr-3">Item</th>
                 <th className="px-3 py-2.5 text-right">Qty</th>
                 <th className="px-3 py-2.5 text-right">Price</th>
@@ -114,10 +114,10 @@ export default function OrderModal({ calc, customer, products, payments, methods
               {order.items.map((it) => {
                 const p = nameOf(it.productId);
                 return (
-                  <tr key={it.productId} className="border-t border-[#1f1218]/10">
+                  <tr key={it.productId} className="border-t border-[color:var(--ink)]/10">
                     <td className="py-2.5 pl-4 pr-3">
                       <b className="block">{p?.name ?? it.productId}</b>
-                      <span className="text-xs text-[#5d4a52]">{p?.sku}</span>
+                      <span className="text-xs text-[color:var(--muted)]">{p?.sku}</span>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {it.qty} {p?.unit}
@@ -147,7 +147,7 @@ export default function OrderModal({ calc, customer, products, payments, methods
             <dt className="font-semibold">VAT {Math.round(taxRate * 100)}%</dt>
             <dd className="font-bold tabular-nums">{idr(taxOf(order, taxRate))}</dd>
           </div>
-          <div className="flex justify-between border-t border-[#1f1218]/10 pt-2 text-base">
+          <div className="flex justify-between border-t border-[color:var(--ink)]/10 pt-2 text-base">
             <dt className="font-black">Total</dt>
             <dd className="font-black tabular-nums">{idr(calc.total)}</dd>
           </div>
@@ -166,7 +166,7 @@ export default function OrderModal({ calc, customer, products, payments, methods
         </dl>
 
         {order.note && (
-          <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-2.5 text-sm">
+          <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-sm">
             <b>Note:</b> {order.note}
           </p>
         )}
@@ -177,15 +177,15 @@ export default function OrderModal({ calc, customer, products, payments, methods
             <p className="mb-2 text-sm font-black">Payments</p>
             <ul className="grid gap-1.5">
               {mine.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#1f1218]/[0.04] px-3 py-2 text-sm">
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[color:var(--ink)]/[0.04] px-3 py-2 text-sm">
                   <span className="leading-tight">
                     <b className="block">{idr(p.amount)}</b>
-                    <span className="text-xs text-[#5d4a52]">
+                    <span className="text-xs text-[color:var(--muted)]">
                       {fmtDate(p.date)} · {methodLabel(p.method)}
                       {p.ref ? ` · ${p.ref}` : ""}
                     </span>
                   </span>
-                  <span className="text-xs text-[#5d4a52]">by {p.by}</span>
+                  <span className="text-xs text-[color:var(--muted)]">by {p.by}</span>
                 </li>
               ))}
             </ul>
@@ -193,7 +193,7 @@ export default function OrderModal({ calc, customer, products, payments, methods
         )}
 
         {/* aksi */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f1218]/10 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--ink)]/10 pt-4">
           <div>
             {canCancel &&
               (confirmCancel ? (
@@ -202,7 +202,7 @@ export default function OrderModal({ calc, customer, products, payments, methods
                   <button type="button" onClick={() => onStatus("cancelled")} className="rounded-full bg-[#c8362b] px-4 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[#9f2a20]">
                     Yes, cancel
                   </button>
-                  <button type="button" onClick={() => setConfirmCancel(false)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#1f1218]/[0.08]">
+                  <button type="button" onClick={() => setConfirmCancel(false)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
                     Keep
                   </button>
                 </span>

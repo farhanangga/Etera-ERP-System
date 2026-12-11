@@ -50,7 +50,7 @@ async function getHero(): Promise<HeroData> {
 const cta = { label: "Start Now", href: "/auth/signUp" };
 
 const card =
-  "bg-white shadow-[0_18px_40px_-18px_rgba(31,18,24,.35)] ring-1 ring-[#1f1218]/5 transition-transform duration-300 hover:scale-105";
+  "bg-[color:var(--surface)] shadow-[0_18px_40px_-18px_rgba(31,18,24,.35)] ring-1 ring-[color:var(--ink)]/5 transition-transform duration-300 hover:scale-105";
 
 const bars = [38, 55, 44, 70, 62, 86, 100];
 
@@ -64,19 +64,19 @@ const stats = [
 
 /* ===== Style tombol (semua ukuran seragam) ===== */
 const btnBase =
-  "group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-all duration-300 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f1218] sm:h-14 sm:w-auto sm:min-w-[11rem] sm:px-8 sm:text-base";
+  "group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-all duration-300 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--ink)] sm:h-14 sm:w-auto sm:min-w-[11rem] sm:px-8 sm:text-base";
 
 // Coklat -> hover putih
-const btnBrown = `${btnBase} bg-[#1f1218] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-white hover:text-[#1f1218] hover:shadow-[0_16px_30px_-12px_rgba(31,18,24,.45)]`;
+const btnBrown = `${btnBase} bg-[color:var(--brand)] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-[color:var(--surface)] hover:text-[color:var(--ink)] hover:shadow-[0_16px_30px_-12px_rgba(31,18,24,.45)]`;
 
 // Putih -> hover coklat
-const btnWhite = `${btnBase} bg-white text-[#1f1218] shadow-[0_10px_24px_-10px_rgba(31,18,24,.35)] hover:bg-[#1f1218] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.65)]`;
+const btnWhite = `${btnBase} bg-[color:var(--surface)] text-[color:var(--ink)] shadow-[0_10px_24px_-10px_rgba(31,18,24,.35)] hover:bg-[color:var(--brand)] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.65)]`;
 
 // Sign Up (oranye) -> hover coklat
-const btnOrange = `${btnBase} bg-[#ff9d66] text-[#1f1218] shadow-[0_10px_24px_-10px_rgba(255,157,102,.9)] hover:bg-[#1f1218] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.6)]`;
+const btnOrange = `${btnBase} bg-[color:var(--accent)] text-[color:var(--on-accent)] shadow-[0_10px_24px_-10px_rgba(255,157,102,.9)] hover:bg-[color:var(--brand)] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.6)]`;
 
 // Sign In (coklat gelap) -> hover oranye
-const btnDark = `${btnBase} bg-[#1f1218] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-[#ff9d66] hover:text-[#1f1218] hover:shadow-[0_16px_30px_-10px_rgba(255,157,102,.9)]`;
+const btnDark = `${btnBase} bg-[color:var(--brand)] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)] hover:shadow-[0_16px_30px_-10px_rgba(255,157,102,.9)]`;
 
 function Arrow() {
   return (
@@ -112,13 +112,13 @@ function Chip({
 }) {
   return (
     <div className={`etera-float absolute z-20 block whitespace-nowrap ${className}`} style={{ animationDelay: delay }}>
-      <div className={`flex origin-center scale-[.78] items-center gap-3 rounded-2xl px-4 py-3 text-[#1f1218] sm:scale-90 md:scale-100 ${card}`}>
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#ff9d66]">
+      <div className={`flex origin-center scale-[.78] items-center gap-3 rounded-2xl px-4 py-3 text-[color:var(--ink)] sm:scale-90 md:scale-100 ${card}`}>
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name={icon} className="h-5 w-5" />
         </span>
         <span className="leading-tight">
           <b className="block text-[13px]">{title}</b>
-          <span className="text-[11px] text-[#5d4a52]">{sub}</span>
+          <span className="text-[11px] text-[color:var(--muted)]">{sub}</span>
         </span>
       </div>
     </div>
@@ -128,8 +128,8 @@ function Chip({
 function Pill({ icon, label, className, delay }: { icon: IconName; label: string; className: string; delay: string }) {
   return (
     <div className={`etera-float ${className}`} style={{ animationDelay: delay }}>
-      <span className={`inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-xs font-bold text-[#1f1218] ${card}`}>
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#ff9d66]">
+      <span className={`inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-xs font-bold text-[color:var(--ink)] ${card}`}>
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name={icon} className="h-3.5 w-3.5" />
         </span>
         {label}
@@ -152,17 +152,17 @@ function Modules() {
 /** Kartu mini grafik revenue */
 function RevenueCard({ className = "" }: { className?: string }) {
   return (
-    <div className={`w-40 rounded-2xl p-3.5 text-[#1f1218] ${card} ${className}`}>
-      <div className="flex items-center justify-between text-[11px] font-semibold text-[#5d4a52]">
+    <div className={`w-40 rounded-2xl p-3.5 text-[color:var(--ink)] ${card} ${className}`}>
+      <div className="flex items-center justify-between text-[11px] font-semibold text-[color:var(--muted)]">
         <span>Revenue</span>
-        <span className="rounded-full bg-[#ff9d66]/25 px-2 py-0.5 text-[10px] font-bold text-[#1f1218]">This week</span>
+        <span className="rounded-full bg-[color:var(--accent)]/25 px-2 py-0.5 text-[10px] font-bold text-[color:var(--ink)]">This week</span>
       </div>
       <p className="mt-1.5 text-lg font-black leading-none">Rp 48,2 jt</p>
       <div className="mt-3 flex h-12 items-end gap-1" aria-hidden>
         {bars.map((h, i) => (
           <span
             key={i}
-            className={`etera-grow flex-1 rounded-sm ${i === bars.length - 1 ? "bg-[#1f1218]" : "bg-[#ff9d66]"}`}
+            className={`etera-grow flex-1 rounded-sm ${i === bars.length - 1 ? "bg-[color:var(--brand)]" : "bg-[color:var(--accent)]"} text-[color:var(--on-accent)]`}
             style={{ height: `${h}%`, animationDelay: `${1.1 + i * 0.08}s` }}
           />
         ))}
@@ -176,7 +176,7 @@ export default async function Hero() {
 
   return (
     // Satu latar putih untuk seluruh hero (kiri + kanan), supaya menyatu
-    <header id="home" className="relative grid overflow-hidden bg-white lg:h-[100svh] lg:max-h-[880px] lg:min-h-[600px] lg:grid-cols-[3fr_2fr]">
+    <header id="home" className="relative grid overflow-hidden bg-[color:var(--surface)] lg:h-[100svh] lg:max-h-[880px] lg:min-h-[600px] lg:grid-cols-[3fr_2fr]">
       <style>{`
         @keyframes etera-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
         @keyframes etera-spin{to{transform:rotate(360deg)}}
@@ -195,29 +195,29 @@ export default async function Hero() {
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(31,18,24,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(31,18,24,.06)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_85%_80%_at_72%_55%,black,transparent)]"
       />
       {/* pudar ke putih di dasar agar menyatu dengan section berikutnya */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-white to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-[color:var(--surface)] to-transparent" />
 
       {/* ===== Panel oranye (kiri di desktop, di bawah hero.png di mobile) =====
           order-2 di mobile, order-1 di desktop.
           Padding bawah sengaja sama dengan padding kiri-kanan (pb = px),
           supaya kartu statistik di dasar panel berjarak sama di kiri, kanan, dan bawah. */}
-      <div className="relative z-10 order-2 flex flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[#ffb184] via-[#ff9d66] to-[#f27f45] px-5 pb-20 pt-5 text-[#1f1218] sm:rounded-[32px] sm:px-10 sm:pb-10 lg:order-1 lg:mb-10 lg:rounded-none lg:rounded-br-[44px] lg:px-14 lg:pb-14 lg:pt-7">
+      <div className="relative z-10 order-2 flex flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[color:var(--accent-light)] via-[color:var(--accent)] to-[color:var(--accent-hover)] px-5 pb-20 pt-5 text-[color:var(--ink)] sm:rounded-[32px] sm:px-10 sm:pb-10 lg:order-1 lg:mb-10 lg:rounded-none lg:rounded-br-[44px] lg:px-14 lg:pb-14 lg:pt-7">
         {/* dekorasi panel: lingkaran gradasi gelap */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-28 -top-32 h-96 w-96 rounded-full bg-gradient-to-br from-[#1f1218]/45 via-[#1f1218]/15 to-transparent"
+          className="pointer-events-none absolute -right-28 -top-32 h-96 w-96 rounded-full bg-gradient-to-br from-[color:var(--brand)]/45 via-[color:var(--ink)]/15 to-transparent"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -bottom-44 left-[22%] h-[26rem] w-[26rem] rounded-full bg-gradient-to-tr from-[#3b1d12]/50 via-[#1f1218]/15 to-transparent"
+          className="pointer-events-none absolute -bottom-44 left-[22%] h-[26rem] w-[26rem] rounded-full bg-gradient-to-tr from-[color:var(--ink)]/50 via-[color:var(--ink)]/15 to-transparent"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-24 top-[38%] h-64 w-64 rounded-full bg-gradient-to-br from-[#1f1218]/25 to-transparent"
+          className="pointer-events-none absolute -left-24 top-[38%] h-64 w-64 rounded-full bg-gradient-to-br from-[color:var(--ink)]/25 to-transparent"
         />
         {/* ring tipis */}
-        <div aria-hidden className="pointer-events-none absolute -right-10 top-[14%] h-56 w-56 rounded-full border border-[#1f1218]/25" />
-        <div aria-hidden className="pointer-events-none absolute -right-24 top-[6%] h-80 w-80 rounded-full border border-[#1f1218]/10" />
+        <div aria-hidden className="pointer-events-none absolute -right-10 top-[14%] h-56 w-56 rounded-full border border-[color:var(--ink)]/25" />
+        <div aria-hidden className="pointer-events-none absolute -right-24 top-[6%] h-80 w-80 rounded-full border border-[color:var(--ink)]/10" />
 
         <div className="relative z-10 flex flex-1 flex-col">
           <Navbar />
@@ -266,16 +266,16 @@ export default async function Hero() {
 
           {/* statistik: selebar panel dan menempel di dasar panel */}
           <Reveal delay={1000} className="mt-6 lg:mt-2 lg:[@media(max-height:620px)]:hidden">
-            <dl className="grid grid-cols-2 rounded-2xl bg-white py-2 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5 sm:grid-cols-4 sm:py-7 lg:py-8">
+            <dl className="grid grid-cols-2 rounded-2xl bg-[color:var(--surface)] py-2 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[color:var(--ink)]/5 sm:grid-cols-4 sm:py-7 lg:py-8">
               {stats.map((s, i) => (
                 <div
                   key={s.label}
-                  className={`border-[#1f1218]/10 px-2 py-4 text-center transition-transform duration-300 hover:-translate-y-0.5 sm:py-0 ${
+                  className={`border-[color:var(--ink)]/10 px-2 py-4 text-center transition-transform duration-300 hover:-translate-y-0.5 sm:py-0 ${
                     i % 2 === 1 ? "border-l" : ""
                   } ${i >= 2 ? "border-t" : ""} sm:border-t-0 ${i > 0 ? "sm:border-l" : "sm:border-l-0"}`}
                 >
                   <dt className="text-3xl font-black leading-none tracking-tight sm:text-3xl lg:text-4xl">{s.value}</dt>
-                  <dd className="mt-2 text-sm font-semibold text-[#5d4a52] lg:text-[15px]">{s.label}</dd>
+                  <dd className="mt-2 text-sm font-semibold text-[color:var(--muted)] lg:text-[15px]">{s.label}</dd>
                 </div>
               ))}
             </dl>
@@ -287,18 +287,18 @@ export default async function Hero() {
           order-1 di mobile, order-2 di desktop. Tanpa latar sendiri, memakai latar bersama. */}
       <div className="relative order-1 flex flex-col items-center px-5 pb-0 pt-25 sm:px-10 lg:order-2 lg:px-10 lg:pb-0 lg:pt-7">
         {/* blur hangat */}
-        <div aria-hidden className="etera-drift pointer-events-none absolute -right-24 top-[22%] h-72 w-72 rounded-full bg-[#ff9d66]/30 blur-3xl" />
+        <div aria-hidden className="etera-drift pointer-events-none absolute -right-24 top-[22%] h-72 w-72 rounded-full bg-[color:var(--accent)]/30 blur-3xl" />
         {/* busur sudut kanan-atas */}
-        <div aria-hidden className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full border-[16px] border-[#ff9d66]/25" />
+        <div aria-hidden className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full border-[16px] border-[color:var(--accent)]/25" />
         {/* cincin konsentris di belakang arch */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[66%] flex h-0 items-center justify-center">
-          <div className="etera-spin h-[min(520px,74vh)] w-[min(520px,74vh)] shrink-0 rounded-full border-2 border-dashed border-[#ff9d66]/60" />
+          <div className="etera-spin h-[min(520px,74vh)] w-[min(520px,74vh)] shrink-0 rounded-full border-2 border-dashed border-[color:var(--accent)]/60" />
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[66%] flex h-0 items-center justify-center">
-          <div className="h-[min(380px,56vh)] w-[min(380px,56vh)] shrink-0 rounded-full border border-[#1f1218]/10" />
+          <div className="h-[min(380px,56vh)] w-[min(380px,56vh)] shrink-0 rounded-full border border-[color:var(--ink)]/10" />
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[66%] flex h-0 items-center justify-center">
-          <div className="h-[min(660px,92vh)] w-[min(660px,92vh)] shrink-0 rounded-full border border-[#ff9d66]/25" />
+          <div className="h-[min(660px,92vh)] w-[min(660px,92vh)] shrink-0 rounded-full border border-[color:var(--accent)]/25" />
         </div>
 
         {/* ===== Tombol auth: 2 kolom sama lebar di mobile ===== */}
@@ -325,7 +325,7 @@ export default async function Hero() {
               desktop (lg) = semua sudut rounded seperti semula. */}
           <div
             aria-hidden
-            className="absolute bottom-0 left-1/2 h-[58%] w-[108%] -translate-x-1/2 origin-bottom rounded-b-none rounded-t-[36px] bg-[#1f1218] transition-transform duration-700 ease-out group-hover:scale-y-105 sm:w-[112%] sm:rounded-t-[44px] lg:rounded-[44px]"
+            className="absolute bottom-0 left-1/2 h-[58%] w-[108%] -translate-x-1/2 origin-bottom rounded-b-none rounded-t-[36px] bg-[color:var(--brand)] transition-transform duration-700 ease-out group-hover:scale-y-105 sm:w-[112%] sm:rounded-t-[44px] lg:rounded-[44px]"
           />
 
           {/* Mobile: modul dan Revenue di belakang hero.png (z-[1] < gambar z-10) */}

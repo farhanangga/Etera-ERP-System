@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function LandingPage() {
   return (
-    <div className="overflow-x-clip bg-white font-sans text-[#1f1218]">
+    <div className="overflow-x-clip bg-[color:var(--surface)] font-sans text-[color:var(--ink)]">
       <main>
         <Suspense fallback={<PageLoader />}>
           <Hero />

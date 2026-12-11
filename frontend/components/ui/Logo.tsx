@@ -20,7 +20,7 @@ export default function Logo({
 }: Props) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <span className={`grid shrink-0 place-items-center rounded-full bg-white p-1.5 shadow-sm ring-1 ring-black/5 ${iconClassName}`}>
+      <span className={`grid shrink-0 place-items-center rounded-full bg-[color:var(--surface)] p-1.5 shadow-sm ring-1 ring-black/5 ${iconClassName}`}>
         <Image
           src="/assets/icon.png"
           alt={showText ? "" : brand.name}

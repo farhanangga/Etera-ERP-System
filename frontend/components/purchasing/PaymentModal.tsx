@@ -49,7 +49,7 @@ export default function PaymentModal({ payable, suppliers, methods, today, initi
   return (
     <Modal title="Pay supplier" onClose={onClose}>
       {payable.length === 0 ? (
-        <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-6 text-center text-sm font-semibold">Every supplier bill is paid. Nothing to record.</p>
+        <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-6 text-center text-sm font-semibold">Every supplier bill is paid. Nothing to record.</p>
       ) : (
         <form onSubmit={submit} noValidate className="grid gap-4">
           <Field id="sp-po" label="Purchase order">
@@ -63,7 +63,7 @@ export default function PaymentModal({ payable, suppliers, methods, today, initi
           </Field>
 
           {calc && (
-            <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold">
+            <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold">
               <span>
                 Total <b className="font-black">{idr(calc.total)}</b>
               </span>
@@ -96,7 +96,7 @@ export default function PaymentModal({ payable, suppliers, methods, today, initi
                   aria-checked={method === m.value}
                   onClick={() => setMethod(m.value)}
                   className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors duration-200 ${
-                    method === m.value ? "border-[#1f1218] bg-[#1f1218] text-white" : "border-[#1f1218]/15 hover:bg-[#ff9d66]/25"
+                    method === m.value ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-white" : "border-[color:var(--ink)]/15 hover:bg-[color:var(--accent)]/25"
                   }`}
                 >
                   {m.label}

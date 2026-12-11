@@ -64,7 +64,7 @@ function CompanyForm({ data }: { data: CompanyData }) {
             </Field>
           </div>
 
-          <div className="mt-2 border-t border-[#1f1218]/10 pt-5">
+          <div className="mt-2 border-t border-[color:var(--ink)]/10 pt-5">
             <h3 className="text-sm font-black">Billing defaults</h3>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

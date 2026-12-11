@@ -49,7 +49,7 @@ function NavItem({
       <Icon name={item.icon} className="h-5 w-5 shrink-0" />
       <span className={hide}>{item.label}</span>
       {!item.ready && (
-        <span className={`ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#ff9d66] ${hide}`}>Soon</span>
+        <span className={`ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[color:var(--accent)] ${hide}`}>Soon</span>
       )}
     </>
   );
@@ -71,7 +71,7 @@ function NavItem({
         title={item.label}
         onClick={onClick}
         aria-current={active ? "page" : undefined}
-        className={`${base} ${active ? "bg-[#ff9d66] text-[#1f1218]" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
+        className={`${base} ${active ? "bg-[color:var(--accent)] text-[color:var(--on-accent)]" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
       >
         {content}
       </Link>
@@ -91,13 +91,13 @@ export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collaps
       <div
         onClick={onClose}
         aria-hidden
-        className={`fixed inset-0 z-40 bg-[#1f1218]/50 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
+        className={`fixed inset-0 z-40 bg-[color:var(--brand)]/50 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#1f1218] text-white transition-all duration-300 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[color:var(--brand)] text-white transition-all duration-300 lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         } ${collapsed ? "lg:w-[84px]" : "lg:w-64"}`}
       >
@@ -167,14 +167,14 @@ export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collaps
               pathname === "/dashboard/profile" ? "bg-white/10" : "hover:bg-white/10"
             }`}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ff9d66] text-xs font-black text-[#1f1218]">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)] text-xs font-black text-[color:var(--on-accent)]">
               {initials(user.name)}
             </span>
             <span className={`min-w-0 flex-1 leading-tight ${hide}`}>
               <b className="block truncate text-sm">{user.name}</b>
               <span className="text-xs text-white/60">{roleLabel}</span>
             </span>
-            <Icon name="chevron" className={`h-4 w-4 shrink-0 -rotate-90 text-white/40 transition-colors duration-200 group-hover:text-[#ff9d66] ${hide}`} />
+            <Icon name="chevron" className={`h-4 w-4 shrink-0 -rotate-90 text-white/40 transition-colors duration-200 group-hover:text-[color:var(--accent)] ${hide}`} />
           </Link>
         </div>
       </aside>

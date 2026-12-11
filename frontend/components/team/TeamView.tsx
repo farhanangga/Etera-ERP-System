@@ -144,12 +144,12 @@ export default function TeamView({ data }: { data: TeamData }) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Reveal variant="scale">
-          <div className="rounded-[28px] border border-[#1f1218]/10 bg-white p-8 text-center shadow-sm">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#ff9d66]/25">
+          <div className="rounded-[28px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-8 text-center shadow-sm">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[color:var(--accent)]/25">
               <Icon name="shield" className="h-7 w-7" />
             </span>
             <h1 className="mt-5 text-2xl font-black tracking-tight">No access to Team & Roles</h1>
-            <p className="mt-2 text-[#5d4a52]">The {ctxRoleInfo[role].label} role can’t manage the team. Ask an Owner or Admin if you need access.</p>
+            <p className="mt-2 text-[color:var(--muted)]">The {ctxRoleInfo[role].label} role can’t manage the team. Ask an Owner or Admin if you need access.</p>
             <Link href="/dashboard/main" className={`${btnPrimary} mt-6`}>
               Back to dashboard
             </Link>
@@ -161,7 +161,7 @@ export default function TeamView({ data }: { data: TeamData }) {
 
   const managing = manageId ? members.find((m) => m.id === manageId) : undefined;
   const statusChips: ["all" | MemberStatus, string][] = [["all", "All"], ["active", "Active"], ["invited", "Invited"], ["suspended", "Suspended"]];
-  const th = "text-xs font-bold uppercase tracking-wider text-[#5d4a52]";
+  const th = "text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]";
 
   return (
     <div className="mx-auto grid max-w-[1320px] gap-5">
@@ -170,8 +170,8 @@ export default function TeamView({ data }: { data: TeamData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Team & Roles</h1>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 max-w-xl text-[#5d4a52]">Invite people, choose what each role can do, and keep access under control.</p>
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Invite people, choose what each role can do, and keep access under control.</p>
           </div>
           <button type="button" onClick={() => setInvite(true)} className={btnPrimary}>
             <Icon name="plus" className="h-4 w-4" />
@@ -196,7 +196,7 @@ export default function TeamView({ data }: { data: TeamData }) {
 
       {/* tab */}
       <Reveal delay={150}>
-        <div role="tablist" aria-label="Team sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[#1f1218]/[0.06] p-1">
+        <div role="tablist" aria-label="Team sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[color:var(--ink)]/[0.06] p-1">
           {([["members", "Members"], ["roles", "Roles & permissions"]] as [Tab, string][]).map(([id, text]) => (
             <button
               key={id}
@@ -204,7 +204,7 @@ export default function TeamView({ data }: { data: TeamData }) {
               role="tab"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${tab === id ? "bg-[#1f1218] text-white" : "text-[#5d4a52] hover:text-[#1f1218]"}`}
+              className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${tab === id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"}`}
             >
               {text}
             </button>
@@ -215,7 +215,7 @@ export default function TeamView({ data }: { data: TeamData }) {
       {/* ===== ANGGOTA ===== */}
       {tab === "members" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search members" value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Search name or email…" />
               <Select label="Role" value={roleF} onChange={(v) => (setRoleF(v as "all" | Role), setPage(1))}>
@@ -227,7 +227,7 @@ export default function TeamView({ data }: { data: TeamData }) {
                 ))}
               </Select>
             </div>
-            <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
               {statusChips.map(([id, text]) => (
                 <button
                   key={id}
@@ -235,39 +235,39 @@ export default function TeamView({ data }: { data: TeamData }) {
                   aria-pressed={statusF === id}
                   onClick={() => (setStatusF(id), setPage(1))}
                   className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                    statusF === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"
+                    statusF === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"
                   }`}
                 >
                   {text}
-                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-white"}`}>{counts[id]}</span>
+                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-[color:var(--surface)]"}`}>{counts[id]}</span>
                 </button>
               ))}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Members">
                 {pageRows.map((m) => (
                   <MobileItem key={m.id}>
                     <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#ff9d66]/30 text-xs font-black">{initials(m.name || m.email)}</span>
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-xs font-black">{initials(m.name || m.email)}</span>
                       <span className="min-w-0 flex-1 leading-tight">
                         <b className="flex items-center gap-2">
                           <span className="truncate">{m.name || "Not joined yet"}</span>
                           {isSelf(m) && <Chip tone="soft">You</Chip>}
                         </b>
-                        <span className="block truncate text-xs text-[#5d4a52]">{m.email}</span>
+                        <span className="block truncate text-xs text-[color:var(--muted)]">{m.email}</span>
                       </span>
                     </div>
                     <MobileChips>
                       <Chip tone={roleTone[m.role]}>{label(m.role)}</Chip>
                       <Chip tone={statusMeta[m.status].tone}>{statusMeta[m.status].label}</Chip>
                     </MobileChips>
-                    <p className="mt-2 text-xs text-[#5d4a52]">
+                    <p className="mt-2 text-xs text-[color:var(--muted)]">
                       {m.status === "invited" && m.invitedOn
                         ? `Invited ${daysAgo(m.invitedOn, data.today) === 0 ? "today" : `${daysAgo(m.invitedOn, data.today)} day${daysAgo(m.invitedOn, data.today) === 1 ? "" : "s"} ago`}`
                         : `Last active ${relTime(m.lastActive, data.today)}`}
                     </p>
                     <MobileActions>
-                      <button type="button" onClick={() => setManageId(m.id)} className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                      <button type="button" onClick={() => setManageId(m.id)} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                         Manage
                       </button>
                     </MobileActions>
@@ -288,16 +288,16 @@ export default function TeamView({ data }: { data: TeamData }) {
                 </thead>
                 <tbody>
                   {pageRows.map((m) => (
-                    <tr key={m.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={m.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">
                         <span className="flex items-center gap-3">
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ff9d66]/30 text-xs font-black">{initials(m.name || m.email)}</span>
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-xs font-black">{initials(m.name || m.email)}</span>
                           <span className="min-w-0 leading-tight">
                             <b className="flex items-center gap-2">
                               <span className="truncate">{m.name || "Not joined yet"}</span>
                               {isSelf(m) && <Chip tone="soft">You</Chip>}
                             </b>
-                            <span className="text-xs text-[#5d4a52]">{m.email}</span>
+                            <span className="text-xs text-[color:var(--muted)]">{m.email}</span>
                           </span>
                         </span>
                       </td>
@@ -309,14 +309,14 @@ export default function TeamView({ data }: { data: TeamData }) {
                       </td>
                       <td className="px-3 py-3">
                         {m.status === "invited" && m.invitedOn ? (
-                          <span className="text-[#5d4a52]">Invited {daysAgo(m.invitedOn, data.today) === 0 ? "today" : `${daysAgo(m.invitedOn, data.today)} day${daysAgo(m.invitedOn, data.today) === 1 ? "" : "s"} ago`}</span>
+                          <span className="text-[color:var(--muted)]">Invited {daysAgo(m.invitedOn, data.today) === 0 ? "today" : `${daysAgo(m.invitedOn, data.today)} day${daysAgo(m.invitedOn, data.today) === 1 ? "" : "s"} ago`}</span>
                         ) : (
                           relTime(m.lastActive, data.today)
                         )}
                       </td>
                       <td className="py-3 pl-3 pr-5">
                         <div className="flex justify-end">
-                          <button type="button" onClick={() => setManageId(m.id)} className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                          <button type="button" onClick={() => setManageId(m.id)} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                             Manage
                           </button>
                         </div>
@@ -338,12 +338,12 @@ export default function TeamView({ data }: { data: TeamData }) {
           <Reveal delay={200}>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
               {data.roles.map((r) => (
-                <div key={r} className="rounded-[24px] border border-[#1f1218]/10 bg-white p-5 shadow-sm">
+                <div key={r} className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
                     <Chip tone={roleTone[r]}>{label(r)}</Chip>
-                    <span className="text-xs font-semibold text-[#5d4a52]">{byRole(r)} member{byRole(r) === 1 ? "" : "s"}</span>
+                    <span className="text-xs font-semibold text-[color:var(--muted)]">{byRole(r)} member{byRole(r) === 1 ? "" : "s"}</span>
                   </div>
-                  <p className="mt-3 text-sm text-[#5d4a52]">{data.roleInfo[r].description}</p>
+                  <p className="mt-3 text-sm text-[color:var(--muted)]">{data.roleInfo[r].description}</p>
                   <p className="mt-3 text-xs font-bold">{perms[r].length} of {data.catalog.reduce((s, g) => s + g.items.length, 0)} permissions</p>
                 </div>
               ))}
@@ -351,11 +351,11 @@ export default function TeamView({ data }: { data: TeamData }) {
           </Reveal>
 
           <Reveal delay={250}>
-            <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+            <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
                 <div>
                   <h2 className="text-lg font-black">Permissions by role</h2>
-                  <p className="text-sm text-[#5d4a52]">{isOwnerLevel ? "Switch a permission on or off for each role. Owner always keeps full access." : "Only an Owner can change what a role can do."}</p>
+                  <p className="text-sm text-[color:var(--muted)]">{isOwnerLevel ? "Switch a permission on or off for each role. Owner always keeps full access." : "Only an Owner can change what a role can do."}</p>
                 </div>
                 {isOwnerLevel && (
                   <div className="flex gap-3">
@@ -369,21 +369,21 @@ export default function TeamView({ data }: { data: TeamData }) {
                 )}
               </div>
               {isOwnerLevel && (
-                <p className="mx-4 mb-4 flex items-start gap-2 rounded-xl bg-[#ff9d66]/15 px-4 py-2.5 text-xs font-semibold sm:mx-5">
+                <p className="mx-4 mb-4 flex items-start gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold sm:mx-5">
                   <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
                   Preview only: changes stay on this page. They don’t affect sign-in, the sidebar, or other pages until permissions are stored on your server.
                 </p>
               )}
-              <div className="overflow-x-auto border-t border-[#1f1218]/10">
+              <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
                 <div className="lg:hidden">
                   {data.catalog.map((g) => (
                     <div key={g.group}>
-                      <p className="bg-[#1f1218]/[0.04] px-4 py-2 text-xs font-black uppercase tracking-wider sm:px-5">{g.group}</p>
-                      <ul className="divide-y divide-[#1f1218]/10">
+                      <p className="bg-[color:var(--ink)]/[0.04] px-4 py-2 text-xs font-black uppercase tracking-wider sm:px-5">{g.group}</p>
+                      <ul className="divide-y divide-[color:var(--ink)]/10">
                         {g.items.map((it) => (
                           <li key={it.perm} className="px-4 py-3.5 sm:px-5">
                             <span className="block text-sm font-semibold">{it.label}</span>
-                            {it.hint && <span className="block text-xs text-[#5d4a52]">{it.hint}</span>}
+                            {it.hint && <span className="block text-xs text-[color:var(--muted)]">{it.hint}</span>}
                             <div className="mt-2.5 flex flex-wrap gap-2">
                               {data.roles.map((r) => {
                                 const on = perms[r].includes(it.perm);
@@ -400,10 +400,10 @@ export default function TeamView({ data }: { data: TeamData }) {
                                     onClick={() => toggle(r, it.perm)}
                                     title={r === "owner" ? "Owner always has full access" : undefined}
                                     className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                                      on ? "border-[#1f1218] bg-[#1f1218] text-white" : "border-[#1f1218]/20 bg-white text-[#5d4a52]"
-                                    } ${changed ? "ring-4 ring-[#ff9d66]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[#ff9d66]"} ${locked && !on ? "opacity-40" : ""}`}
+                                      on ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-white" : "border-[color:var(--ink)]/20 bg-[color:var(--surface)] text-[color:var(--muted)]"
+                                    } ${changed ? "ring-4 ring-[color:var(--accent)]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[color:var(--accent)]"} ${locked && !on ? "opacity-40" : ""}`}
                                   >
-                                    {on && <Icon name="check" className="h-3.5 w-3.5 text-[#ff9d66]" />}
+                                    {on && <Icon name="check" className="h-3.5 w-3.5 text-[color:var(--accent)]" />}
                                     {label(r)}
                                   </button>
                                 );
@@ -428,16 +428,16 @@ export default function TeamView({ data }: { data: TeamData }) {
                   </thead>
                   {data.catalog.map((g) => (
                     <tbody key={g.group}>
-                      <tr className="bg-[#1f1218]/[0.04]">
+                      <tr className="bg-[color:var(--ink)]/[0.04]">
                         <th colSpan={data.roles.length + 1} className="py-2 pl-5 pr-3 text-xs font-black uppercase tracking-wider">
                           {g.group}
                         </th>
                       </tr>
                       {g.items.map((it) => (
-                        <tr key={it.perm} className="border-t border-[#1f1218]/10">
+                        <tr key={it.perm} className="border-t border-[color:var(--ink)]/10">
                           <td className="py-2.5 pl-5 pr-3">
                             <span className="block font-semibold">{it.label}</span>
-                            {it.hint && <span className="text-xs text-[#5d4a52]">{it.hint}</span>}
+                            {it.hint && <span className="text-xs text-[color:var(--muted)]">{it.hint}</span>}
                           </td>
                           {data.roles.map((r) => {
                             const on = perms[r].includes(it.perm);
@@ -454,8 +454,8 @@ export default function TeamView({ data }: { data: TeamData }) {
                                   onClick={() => toggle(r, it.perm)}
                                   title={r === "owner" ? "Owner always has full access" : undefined}
                                   className={`mx-auto grid h-7 w-7 place-items-center rounded-lg border transition-colors duration-200 ${
-                                    on ? "border-[#1f1218] bg-[#1f1218] text-[#ff9d66]" : "border-[#1f1218]/20 bg-white"
-                                  } ${changed ? "ring-4 ring-[#ff9d66]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[#ff9d66]"} ${locked && !on ? "opacity-40" : ""}`}
+                                    on ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-[color:var(--accent)]" : "border-[color:var(--ink)]/20 bg-[color:var(--surface)]"
+                                  } ${changed ? "ring-4 ring-[color:var(--accent)]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[color:var(--accent)]"} ${locked && !on ? "opacity-40" : ""}`}
                                 >
                                   {on && <Icon name="check" className="h-4 w-4" />}
                                 </button>
@@ -499,11 +499,11 @@ export default function TeamView({ data }: { data: TeamData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

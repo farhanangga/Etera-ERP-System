@@ -71,8 +71,8 @@ export default function LeaveModal({ employees, leaves, today, annualQuota, onCl
           </Field>
         </div>
 
-        <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-2.5 text-sm font-semibold">
-          {days} working day{days === 1 ? "" : "s"} <span className="font-normal text-[#5d4a52]">(weekends aren’t counted)</span>
+        <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-sm font-semibold">
+          {days} working day{days === 1 ? "" : "s"} <span className="font-normal text-[color:var(--muted)]">(weekends aren’t counted)</span>
         </p>
 
         <Field id="l-reason" label="Reason (optional)">

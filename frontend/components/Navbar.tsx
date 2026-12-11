@@ -15,13 +15,13 @@ const linkCls =
 /* Tombol bar melayang. Sengaja TANPA class display (inline-flex/hidden),
    supaya tidak bentrok. Display diatur di tempat pemakaian. */
 const floatBtn =
-  "h-10 items-center justify-center rounded-full px-5 text-sm font-semibold transition-all duration-300 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1218] sm:h-11 sm:px-7";
+  "h-10 items-center justify-center rounded-full px-5 text-sm font-semibold transition-all duration-300 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ink)] sm:h-11 sm:px-7";
 
 // Sign Up (oranye) -> hover coklat
-const floatSignUp = `${floatBtn} bg-[#ff9d66] text-[#1f1218] shadow-[0_10px_24px_-10px_rgba(255,157,102,.9)] hover:bg-[#1f1218] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.6)]`;
+const floatSignUp = `${floatBtn} bg-[color:var(--accent)] text-[color:var(--on-accent)] shadow-[0_10px_24px_-10px_rgba(255,157,102,.9)] hover:bg-[color:var(--brand)] hover:text-white hover:shadow-[0_16px_30px_-10px_rgba(31,18,24,.6)]`;
 
 // Sign In (coklat) -> hover oranye
-const floatSignIn = `${floatBtn} bg-[#1f1218] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-[#ff9d66] hover:text-[#1f1218] hover:shadow-[0_16px_30px_-10px_rgba(255,157,102,.9)]`;
+const floatSignIn = `${floatBtn} bg-[color:var(--brand)] text-white shadow-[0_10px_24px_-8px_rgba(31,18,24,.65)] hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)] hover:shadow-[0_16px_30px_-10px_rgba(255,157,102,.9)]`;
 
 // Display: bar (hanya tablet/desktop) dan menu full screen (mobile)
 const barOnly = "hidden md:inline-flex";
@@ -151,7 +151,7 @@ export default function Navbar() {
             <div
               id="floating-menu"
               aria-hidden={!floatOpen}
-              className={`fixed inset-0 z-[55] flex h-[100dvh] flex-col overflow-y-auto bg-white px-5 pb-8 pt-[calc(4.5rem+env(safe-area-inset-top))] text-[#1f1218] transition-all duration-300 ease-out sm:px-10 sm:pt-[calc(5rem+env(safe-area-inset-top))] md:hidden ${
+              className={`fixed inset-0 z-[55] flex h-[100dvh] flex-col overflow-y-auto bg-[color:var(--surface)] px-5 pb-8 pt-[calc(4.5rem+env(safe-area-inset-top))] text-[color:var(--ink)] transition-all duration-300 ease-out sm:px-10 sm:pt-[calc(5rem+env(safe-area-inset-top))] md:hidden ${
                 floatOpen ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0"
               }`}
             >
@@ -159,13 +159,13 @@ export default function Navbar() {
                 {navLinks.map((l) => {
                   const isActive = active === l.href;
                   return (
-                    <li key={l.href} className="border-b border-[#1f1218]/10">
+                    <li key={l.href} className="border-b border-[color:var(--ink)]/10">
                       <Link
                         href={l.href}
                         onClick={() => setFloatOpen(false)}
                         tabIndex={floatOpen ? 0 : -1}
-                        className={`block py-4 text-lg font-semibold transition-colors duration-300 hover:text-[#e8641f] ${
-                          isActive ? "text-[#e8641f]" : ""
+                        className={`block py-4 text-lg font-semibold transition-colors duration-300 hover:text-[color:var(--accent-strong)] ${
+                          isActive ? "text-[color:var(--accent-strong)]" : ""
                         }`}
                       >
                         {l.label}
@@ -199,7 +199,7 @@ export default function Navbar() {
             {/* ----- Bar melayang: putih, selebar layar ----- */}
             <div
               aria-hidden={!show}
-              className={`fixed inset-x-0 top-0 z-[60] bg-white/95 pt-[env(safe-area-inset-top)] text-[#1f1218] shadow-[0_18px_40px_-22px_rgba(31,18,24,.5)] backdrop-blur-md transition-all duration-300 ease-out ${
+              className={`fixed inset-x-0 top-0 z-[60] bg-[color:var(--surface)]/95 pt-[env(safe-area-inset-top)] text-[color:var(--ink)] shadow-[0_18px_40px_-22px_rgba(31,18,24,.5)] backdrop-blur-md transition-all duration-300 ease-out ${
                 show ? "visible translate-y-0 opacity-100" : "invisible -translate-y-full opacity-0"
               }`}
             >
@@ -213,7 +213,7 @@ export default function Navbar() {
                 </Link>
 
                 {/* Menu desktop: pill di tengah */}
-                <ul className="hidden items-center gap-1 rounded-full bg-[#1f1218]/[0.04] p-1.5 ring-1 ring-inset ring-[#1f1218]/10 md:flex">
+                <ul className="hidden items-center gap-1 rounded-full bg-[color:var(--ink)]/[0.04] p-1.5 ring-1 ring-inset ring-[color:var(--ink)]/10 md:flex">
                   {navLinks.map((l) => {
                     const isActive = active === l.href;
                     return (
@@ -223,8 +223,8 @@ export default function Navbar() {
                           aria-current={isActive ? "true" : undefined}
                           className={`block rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-300 ${
                             isActive
-                              ? "bg-[#1f1218] text-white shadow-[0_8px_18px_-8px_rgba(31,18,24,.7)]"
-                              : "text-[#1f1218] hover:bg-[#ff9d66] hover:text-[#1f1218]"
+                              ? "bg-[color:var(--brand)] text-white shadow-[0_8px_18px_-8px_rgba(31,18,24,.7)]"
+                              : "text-[color:var(--ink)] hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]"
                           }`}
                         >
                           {l.label}
@@ -248,16 +248,16 @@ export default function Navbar() {
                     aria-expanded={floatOpen}
                     aria-controls="floating-menu"
                     onClick={() => setFloatOpen(!floatOpen)}
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1f1218] text-white transition-all duration-300 hover:bg-[#ff9d66] hover:text-[#1f1218] active:scale-95 sm:h-11 sm:w-11 md:hidden"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[color:var(--brand)] text-white transition-all duration-300 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)] active:scale-95 sm:h-11 sm:w-11 md:hidden"
                   >
                     <Icon name={floatOpen ? "close" : "menu"} />
                   </button>
                 </div>
 
                 {/* Garis progres scroll */}
-                <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-[#1f1218]/5">
+                <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-[color:var(--ink)]/5">
                   <div
-                    className="h-full origin-left bg-gradient-to-r from-[#ffb184] via-[#ff9d66] to-[#f27f45]"
+                    className="h-full origin-left bg-gradient-to-r from-[color:var(--accent-light)] via-[color:var(--accent)] to-[color:var(--accent-hover)]"
                     style={{ transform: `scaleX(${progress})` }}
                   />
                 </div>

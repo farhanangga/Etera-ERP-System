@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
 import { useApi } from "@/lib/client-api";
+import PartyModal, { type PartyPayload } from "@/components/ui/PartyModal";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
@@ -24,7 +25,7 @@ type Sort = "new" | "old" | "total";
 /** Kolom pengiriman: progres barang diterima + perkiraan tiba */
 function Delivery({ c }: { c: PoCalc }) {
   const { order } = c;
-  if (order.status !== "ordered" && order.status !== "received") return <span className="text-[#5d4a52]">—</span>;
+  if (order.status !== "ordered" && order.status !== "received") return <span className="text-[color:var(--muted)]">—</span>;
   const pct = c.units ? Math.round((c.receivedUnits / c.units) * 100) : 0;
   return (
     <div className="grid w-36 gap-1">
@@ -34,10 +35,10 @@ function Delivery({ c }: { c: PoCalc }) {
         </span>
         {c.late && <Chip tone="red">Late</Chip>}
       </span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-[#1f1218]/10">
-        <span className={`block h-full rounded-full ${pct === 100 ? "bg-[#1f1218]" : "bg-[#ff9d66]"}`} style={{ width: `${pct}%` }} />
+      <span className="h-1.5 overflow-hidden rounded-full bg-[color:var(--ink)]/10">
+        <span className={`block h-full rounded-full ${pct === 100 ? "bg-[color:var(--brand)]" : "bg-[color:var(--accent)]"} text-[color:var(--on-accent)]`} style={{ width: `${pct}%` }} />
       </span>
-      {order.status === "ordered" && <span className="text-xs text-[#5d4a52]">Expected {fmtDate(order.expectedDate)}</span>}
+      {order.status === "ordered" && <span className="text-xs text-[color:var(--muted)]">Expected {fmtDate(order.expectedDate)}</span>}
     </div>
   );
 }
@@ -183,6 +184,15 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
   const payable = calcs.filter((c) => isOpenBill(c.order.status) && c.balance > 0);
 
   /* ---------- aksi ---------- */
+  const [addSupplier, setAddSupplier] = useState(false);
+  async function createSupplier(p: PartyPayload) {
+    if (busy) return;
+    const res = await send("POST", "purchasing/suppliers", p);
+    if (!res.ok) return setToast(res.message);
+    setAddSupplier(false);
+    setToast(`${p.name} added to your suppliers`);
+  }
+
   async function createPo(p: NewPoPayload) {
     if (busy) return;
     const res = await send<PurchaseOrder>("POST", "purchasing/orders", p);
@@ -232,12 +242,12 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Reveal variant="scale">
-          <div className="rounded-[28px] border border-[#1f1218]/10 bg-white p-8 text-center shadow-sm">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#ff9d66]/25">
+          <div className="rounded-[28px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-8 text-center shadow-sm">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[color:var(--accent)]/25">
               <Icon name="shield" className="h-7 w-7" />
             </span>
             <h1 className="mt-5 text-2xl font-black tracking-tight">No access to Purchasing</h1>
-            <p className="mt-2 text-[#5d4a52]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
+            <p className="mt-2 text-[color:var(--muted)]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
             <Link href="/dashboard/main" className={`${btnPrimary} mt-6`}>
               Back to dashboard
             </Link>
@@ -270,8 +280,8 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Purchasing</h1>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 max-w-xl text-[#5d4a52]">
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">
               {canAll ? "Order from suppliers, receive goods into stock, and keep track of what you owe." : "Create purchase orders and follow the ones you made."}
             </p>
           </div>
@@ -305,7 +315,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
       {/* tab */}
       {tabs.length > 1 && (
         <Reveal delay={150}>
-          <div role="tablist" aria-label="Purchasing sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[#1f1218]/[0.06] p-1">
+          <div role="tablist" aria-label="Purchasing sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[color:var(--ink)]/[0.06] p-1">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -313,7 +323,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${tab === t.id ? "bg-[#1f1218] text-white" : "text-[#5d4a52] hover:text-[#1f1218]"}`}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${tab === t.id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"}`}
               >
                 {t.label}
               </button>
@@ -325,7 +335,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
       {/* ===== PURCHASE ORDER ===== */}
       {tab === "orders" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search purchase orders" value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Search PO or supplier…" />
               {(canAll || canPay) && (
@@ -346,7 +356,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
               {statusChips.map(([id, label]) => (
                 <button
                   key={id}
@@ -354,16 +364,16 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                   aria-pressed={statusF === id}
                   onClick={() => (setStatusF(id), setPage(1))}
                   className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                    statusF === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"
+                    statusF === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"
                   }`}
                 >
                   {label}
-                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-white"}`}>{counts[id]}</span>
+                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-[color:var(--surface)]"}`}>{counts[id]}</span>
                 </button>
               ))}
             </div>
 
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Purchase orders">
                 {pageRows.map((c) => {
                   const sup = supplierOf(c.order.supplierId);
@@ -374,7 +384,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                       <MobileHead title={c.order.number} subtitle={fmtDate(c.order.date)} aside={<b className="font-bold tabular-nums">{idr(c.total)}</b>} />
                       <p className="mt-2 text-sm">
                         <span className="font-semibold">{sup?.name ?? "—"}</span>
-                        <span className="text-xs text-[#5d4a52]"> · {canAll ? `by ${c.order.createdBy}` : sup?.city}</span>
+                        <span className="text-xs text-[color:var(--muted)]"> · {canAll ? `by ${c.order.createdBy}` : sup?.city}</span>
                       </p>
                       <MobileChips>
                         <Chip tone={poMeta[c.order.status].tone}>{poMeta[c.order.status].label}</Chip>
@@ -382,7 +392,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                         {bill && c.overdue && <Chip tone="red">Overdue</Chip>}
                       </MobileChips>
                       {bill && c.balance > 0 && (
-                        <p className="mt-2 text-xs text-[#5d4a52]">
+                        <p className="mt-2 text-xs text-[color:var(--muted)]">
                           {idr(c.balance)} due {fmtDate(c.order.dueDate)}
                         </p>
                       )}
@@ -398,7 +408,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                           <button
                             type="button"
                             onClick={() => setReceiveId(c.order.id)}
-                            className="rounded-full bg-[#ff9d66]/30 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]"
+                            className="rounded-full bg-[color:var(--accent)]/30 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]"
                           >
                             Receive
                           </button>
@@ -406,7 +416,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                         <button
                           type="button"
                           onClick={() => setDetailId(c.order.id)}
-                          className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                          className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                         >
                           View
                         </button>
@@ -417,7 +427,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
               </MobileList>
               <table className="hidden w-full min-w-[980px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Purchase order</th>
                     <th className="px-3 py-3">Supplier</th>
                     <th className="px-3 py-3">Status</th>
@@ -435,14 +445,14 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                     const bill = isOpenBill(c.order.status);
                     const receivable = canReceive && c.order.status === "ordered" && c.delivery !== "full";
                     return (
-                      <tr key={c.order.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                      <tr key={c.order.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <b className="block">{c.order.number}</b>
-                          <span className="text-xs text-[#5d4a52]">{fmtDate(c.order.date)}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{fmtDate(c.order.date)}</span>
                         </td>
                         <td className="px-3 py-3">
                           <b className="block font-semibold">{sup?.name ?? "—"}</b>
-                          <span className="text-xs text-[#5d4a52]">{canAll ? `by ${c.order.createdBy}` : sup?.city}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{canAll ? `by ${c.order.createdBy}` : sup?.city}</span>
                         </td>
                         <td className="px-3 py-3">
                           <Chip tone={poMeta[c.order.status].tone}>{poMeta[c.order.status].label}</Chip>
@@ -457,10 +467,10 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                                 <Chip tone={payMeta[c.pay].tone}>{payMeta[c.pay].label}</Chip>
                                 {c.overdue && <Chip tone="red">Overdue</Chip>}
                               </span>
-                              {c.balance > 0 && <span className="text-xs text-[#5d4a52]">{idr(c.balance)} due {fmtDate(c.order.dueDate)}</span>}
+                              {c.balance > 0 && <span className="text-xs text-[color:var(--muted)]">{idr(c.balance)} due {fmtDate(c.order.dueDate)}</span>}
                             </div>
                           ) : (
-                            <span className="text-[#5d4a52]">—</span>
+                            <span className="text-[color:var(--muted)]">—</span>
                           )}
                         </td>
                         <td className="px-3 py-3 text-right font-bold tabular-nums">{idr(c.total)}</td>
@@ -470,7 +480,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                               <button
                                 type="button"
                                 onClick={() => setReceiveId(c.order.id)}
-                                className="rounded-full bg-[#ff9d66]/30 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]"
+                                className="rounded-full bg-[color:var(--accent)]/30 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]"
                               >
                                 Receive
                               </button>
@@ -478,7 +488,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                             <button
                               type="button"
                               onClick={() => setDetailId(c.order.id)}
-                              className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                              className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                             >
                               View
                             </button>
@@ -500,12 +510,17 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
       {/* ===== SUPPLIER ===== */}
       {tab === "suppliers" && canAll && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search suppliers" value={sq} onChange={(v) => (setSq(v), setSpage(1))} placeholder="Search name or city…" />
-              <p className="text-sm text-[#5d4a52] sm:ml-auto">{supplierRows.length} suppliers</p>
+              <p className="text-sm text-[color:var(--muted)] sm:ml-auto">{supplierRows.length} suppliers</p>
+              {can("purchasing:manage") && (
+                <button type="button" onClick={() => setAddSupplier(true)} className={btnPrimary}>
+                  Add supplier
+                </button>
+              )}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Suppliers">
                 {sPageRows.map(({ s, orders: n, total, balance, overdue }) => (
                   <MobileItem key={s.id}>
@@ -513,7 +528,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                     <MobileFields>
                       <MobileField label="Terms">
                         {s.termDays > 0 ? `${s.termDays} days` : "Pay on delivery"}
-                        <span className="block text-xs text-[#5d4a52]">About {s.leadDays} days to deliver</span>
+                        <span className="block text-xs text-[color:var(--muted)]">About {s.leadDays} days to deliver</span>
                       </MobileField>
                       <MobileField label="Orders">
                         <span className="tabular-nums">{n}</span>
@@ -532,7 +547,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
               </MobileList>
               <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Supplier</th>
                     <th className="px-3 py-3">Terms</th>
                     <th className="px-3 py-3 text-right">Orders</th>
@@ -542,17 +557,17 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                 </thead>
                 <tbody>
                   {sPageRows.map(({ s, orders: n, total, balance, overdue }) => (
-                    <tr key={s.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={s.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">
                         <b className="block">{s.name}</b>
-                        <span className="text-xs text-[#5d4a52]">
+                        <span className="text-xs text-[color:var(--muted)]">
                           {s.city}
                           {s.phone ? ` · ${s.phone}` : ""}
                         </span>
                       </td>
                       <td className="px-3 py-3">
                         <span className="block">{s.termDays > 0 ? `${s.termDays} days` : "Pay on delivery"}</span>
-                        <span className="text-xs text-[#5d4a52]">About {s.leadDays} days to deliver</span>
+                        <span className="text-xs text-[color:var(--muted)]">About {s.leadDays} days to deliver</span>
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">{n}</td>
                       <td className="px-3 py-3 text-right font-bold tabular-nums">{idr(total)}</td>
@@ -578,14 +593,14 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
       {/* ===== PEMBAYARAN ===== */}
       {tab === "payments" && canPay && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search payments" value={pq} onChange={(v) => (setPq(v), setPpage(1))} placeholder="Search PO, supplier, or reference…" />
-              <p className="text-sm text-[#5d4a52] sm:ml-auto">
-                Paid out in {monthLabel}: <b className="text-[#1f1218]">{idr(paidMonth)}</b>
+              <p className="text-sm text-[color:var(--muted)] sm:ml-auto">
+                Paid out in {monthLabel}: <b className="text-[color:var(--ink)]">{idr(paidMonth)}</b>
               </p>
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Payments">
                 {pPageRows.map(({ p, order }) => (
                   <MobileItem key={p.id}>
@@ -604,7 +619,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                         <Chip tone="soft">{methodLabel(p.method)}</Chip>
                       </MobileField>
                       <MobileField label="Reference" wide>
-                        <span className="text-[#5d4a52]">{p.ref || "—"}</span>
+                        <span className="text-[color:var(--muted)]">{p.ref || "—"}</span>
                       </MobileField>
                     </MobileFields>
                   </MobileItem>
@@ -612,7 +627,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
               </MobileList>
               <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Date</th>
                     <th className="px-3 py-3">Purchase order</th>
                     <th className="px-3 py-3">Supplier</th>
@@ -623,7 +638,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                 </thead>
                 <tbody>
                   {pPageRows.map(({ p, order }) => (
-                    <tr key={p.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={p.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">{fmtDate(p.date)}</td>
                       <td className="px-3 py-3">
                         <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline-offset-4 hover:underline">
@@ -634,7 +649,7 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
                       <td className="px-3 py-3">
                         <Chip tone="soft">{methodLabel(p.method)}</Chip>
                       </td>
-                      <td className="px-3 py-3 text-[#5d4a52]">{p.ref || "—"}</td>
+                      <td className="px-3 py-3 text-[color:var(--muted)]">{p.ref || "—"}</td>
                       <td className="py-3 pl-3 pr-5 text-right font-bold tabular-nums">{idr(p.amount)}</td>
                     </tr>
                   ))}
@@ -648,8 +663,9 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
       )}
 
       {/* modal */}
+      {addSupplier && <PartyModal kind="supplier" busy={busy} onClose={() => setAddSupplier(false)} onSubmit={createSupplier} />}
       {newPo && (
-        <NewPurchaseModal
+      <NewPurchaseModal
           suppliers={data.suppliers}
           products={data.products}
           today={data.today}
@@ -707,11 +723,11 @@ export default function PurchasingView({ data }: { data: PurchasingData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

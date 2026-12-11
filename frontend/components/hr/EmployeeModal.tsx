@@ -104,7 +104,7 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
             </Field>
           </div>
         ) : (
-          <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-2.5 text-xs font-semibold text-[#5d4a52]">Salary is set by someone with payroll access. {employee ? "It stays as it is." : "This employee starts with no salary on file."}</p>
+          <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold text-[color:var(--muted)]">Salary is set by someone with payroll access. {employee ? "It stays as it is." : "This employee starts with no salary on file."}</p>
         )}
 
         {error && (

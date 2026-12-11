@@ -143,7 +143,7 @@ export default function NewPurchaseModal({ suppliers, products, today, taxRate, 
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[13px] font-bold">Items</p>
             {lowLeft > 0 && (
-              <button type="button" onClick={addLowStock} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#e8641f] transition-colors duration-200 hover:bg-[#ff9d66]/20">
+              <button type="button" onClick={addLowStock} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[color:var(--accent-strong)] transition-colors duration-200 hover:bg-[color:var(--accent)]/20">
                 <Icon name="alert" className="h-3.5 w-3.5" />
                 Add {lowLeft} {lowLeft === 1 ? "item" : "items"} below minimum stock
               </button>
@@ -155,7 +155,7 @@ export default function NewPurchaseModal({ suppliers, products, today, taxRate, 
               const q = Number(l.qty);
               const c = Number(l.cost);
               return (
-                <li key={l.key} className="grid gap-2 rounded-xl bg-[#1f1218]/[0.04] p-2 sm:grid-cols-[1fr_76px_112px_112px_36px] sm:items-center">
+                <li key={l.key} className="grid gap-2 rounded-xl bg-[color:var(--ink)]/[0.04] p-2 sm:grid-cols-[1fr_76px_112px_112px_36px] sm:items-center">
                   <select aria-label="Product" value={l.productId} onChange={(e) => pickProduct(l.key, e.target.value)} className={`${fieldCls()} cursor-pointer`}>
                     <option value="">Select product…</option>
                     {products.map((x) => (
@@ -189,7 +189,7 @@ export default function NewPurchaseModal({ suppliers, products, today, taxRate, 
               );
             })}
           </ul>
-          <button type="button" onClick={addLine} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-[#e8641f] transition-colors duration-200 hover:bg-[#ff9d66]/20">
+          <button type="button" onClick={addLine} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-[color:var(--accent-strong)] transition-colors duration-200 hover:bg-[color:var(--accent)]/20">
             <Icon name="plus" className="h-4 w-4" />
             Add item
           </button>
@@ -204,7 +204,7 @@ export default function NewPurchaseModal({ suppliers, products, today, taxRate, 
           </Field>
         </div>
 
-        <dl className="grid gap-1.5 rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm">
+        <dl className="grid gap-1.5 rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm">
           <div className="flex justify-between">
             <dt className="font-semibold">Subtotal</dt>
             <dd className="font-bold tabular-nums">{idr(subtotal)}</dd>
@@ -219,14 +219,14 @@ export default function NewPurchaseModal({ suppliers, products, today, taxRate, 
             <dt className="font-semibold">VAT {Math.round(taxRate * 100)}%</dt>
             <dd className="font-bold tabular-nums">{idr(tax)}</dd>
           </div>
-          <div className="flex items-center justify-between border-t border-[#1f1218]/10 pt-2 text-base">
+          <div className="flex items-center justify-between border-t border-[color:var(--ink)]/10 pt-2 text-base">
             <dt className="font-black">Total</dt>
             <dd className="font-black tabular-nums">{idr(total)}</dd>
           </div>
         </dl>
 
         {!canPlace && (
-          <p className="flex items-center gap-2 text-xs font-semibold text-[#5d4a52]">
+          <p className="flex items-center gap-2 text-xs font-semibold text-[color:var(--muted)]">
             <Chip tone="soft">Draft</Chip> Your role saves new purchase orders as drafts. A Manager or Admin places them with the supplier.
           </p>
         )}

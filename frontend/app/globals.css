@@ -1,5 +1,28 @@
 @import "tailwindcss";
 
+/* ---------- warna tema ----------
+   Semua komponen memakai variabel ini (bukan warna tetap), jadi tema bisa diganti.
+   Nilai di bawah = tema bawaan "Brown & Orange" (mode terang), dipakai landing page dan halaman
+   Sign In/Up. Di dashboard, nilainya ditimpa oleh tema perusahaan (lib/theme.ts → AppShell).
+     --ink      teks utama            --brand   permukaan gelap: sidebar, tombol utama
+     --muted    teks sekunder         --accent  sorotan, menu aktif, hover
+     --surface  kartu                 --page    latar halaman
+     --line     garis tipis           --on-accent  teks di atas warna aksen */
+:root {
+  --ink: #1f1218;
+  --brand: #1f1218;
+  --muted: #5d4a52;
+  --accent: #ff9d66;
+  --accent-strong: #e8641f;
+  --accent-hover: #f27f45;
+  --accent-light: #ffb184;
+  --on-accent: #1f1218;
+  --surface: #ffffff;
+  --page: #ffffff;
+  --line: #e3cdd4;
+  --line-soft: #f6eef1;
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

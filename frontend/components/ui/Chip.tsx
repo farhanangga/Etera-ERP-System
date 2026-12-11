@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
 const tones = {
-  orange: "bg-[#ff9d66]/25 text-[#1f1218]",
-  brown: "bg-[#1f1218] text-white",
+  orange: "bg-[color:var(--accent)]/25 text-[color:var(--ink)]",
+  brown: "bg-[color:var(--brand)] text-white",
   red: "bg-[#c8362b]/10 text-[#9f2a20]",
-  soft: "bg-[#1f1218]/[0.08] text-[#1f1218]",
+  soft: "bg-[color:var(--ink)]/[0.08] text-[color:var(--ink)]",
 } as const;
 
 export type ChipTone = keyof typeof tones;

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
 import Reveal from "@/components/ui/Reveal";
-import { saveSession } from "@/lib/session";
 
 export type SignInCopy = { lines: string[]; text: string; perks: string[] };
 
@@ -22,8 +21,8 @@ type Errors = { email?: string; password?: string; form?: string };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const inputBase =
-  "h-12 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] outline-none transition placeholder:text-[#5d4a52]/60 focus:ring-4";
-const inputOk = "border-[#1f1218]/15 hover:border-[#1f1218]/30 focus:border-[#ff9d66] focus:ring-[#ff9d66]/25";
+  "h-12 w-full rounded-2xl border bg-[color:var(--surface)] pl-11 pr-4 text-[15px] outline-none transition placeholder:text-[color:var(--muted)]/60 focus:ring-4";
+const inputOk = "border-[color:var(--ink)]/15 hover:border-[color:var(--ink)]/30 focus:border-[color:var(--accent)] focus:ring-[color:var(--accent)]/25";
 const inputBad = "border-[#c8362b] focus:ring-[#c8362b]/20";
 
 function Field({
@@ -49,7 +48,7 @@ function Field({
       <div className="group relative">
         <Icon
           name={icon}
-          className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#5d4a52] transition-colors group-focus-within:text-[#e8641f]"
+          className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[color:var(--muted)] transition-colors group-focus-within:text-[color:var(--accent-strong)]"
         />
         {children}
         {right && <div className="absolute right-2 top-1/2 -translate-y-1/2">{right}</div>}
@@ -133,7 +132,7 @@ export default function SignInForm({
       res = await fetch("/api/auth/signIn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: email.trim(), password, remember }),
       });
       json = await res.json().catch(() => null);
     } catch {
@@ -161,16 +160,13 @@ export default function SignInForm({
       return;
     }
 
-    // sesi sederhana (prototipe): tanpa password. Peran dipakai dashboard.
-    const { name, email: accountEmail, role, company } = json.data;
-    saveSession({ name, email: accountEmail, role, company }, remember);
-
+    // cookie sesi sudah dipasang server; dashboard membaca akun dan perusahaan dari server
     setStatus("success");
     redirectTimer.current = setTimeout(() => router.replace(redirectTo), 700);
   }
 
   return (
-    <div className="relative grid min-h-[100svh] overflow-hidden bg-white text-[#1f1218] lg:grid-cols-[1.1fr_1fr]">
+    <div className="relative grid min-h-[100svh] overflow-hidden bg-[color:var(--surface)] text-[color:var(--ink)] lg:grid-cols-[1.1fr_1fr]">
       {/* latar grid bersama */}
       <div
         aria-hidden
@@ -178,9 +174,9 @@ export default function SignInForm({
       />
 
       {/* ===== Panel oranye (kiri) ===== */}
-      <aside className="relative z-10 flex flex-col overflow-hidden rounded-br-[32px] bg-[#ff9d66] px-6 pb-10 pt-6 sm:px-10 lg:mb-10 lg:rounded-br-[44px] lg:px-14 lg:pt-8">
+      <aside className="relative z-10 flex flex-col overflow-hidden rounded-br-[32px] bg-[color:var(--accent)] px-6 pb-10 pt-6 sm:px-10 lg:mb-10 lg:rounded-br-[44px] lg:px-14 lg:pt-8 text-[color:var(--on-accent)]">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-white/15" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-36 left-[28%] h-80 w-80 rounded-full bg-[#1f1218]/[0.06]" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-36 left-[28%] h-80 w-80 rounded-full bg-[color:var(--ink)]/[0.06]" />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(31,18,24,.16)_1.5px,transparent_1.5px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom_left,black,transparent_55%)]"
@@ -218,10 +214,10 @@ export default function SignInForm({
             </Reveal>
 
             <Reveal delay={750} className="mt-6 hidden max-w-[30rem] md:block">
-              <ul className="grid gap-3 rounded-2xl bg-white p-5 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5">
+              <ul className="grid gap-3 rounded-2xl bg-[color:var(--surface)] p-5 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[color:var(--ink)]/5">
                 {copy.perks.map((p) => (
                   <li key={p} className="flex items-center gap-3 text-sm font-semibold">
-                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#1f1218] text-[#ff9d66]">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[color:var(--brand)] text-[color:var(--accent)]">
                       <Icon name="check" className="h-3 w-3" />
                     </span>
                     {p}
@@ -238,8 +234,8 @@ export default function SignInForm({
         <div className="w-full max-w-[26rem]">
           <Reveal>
             <h2 className="text-3xl font-black tracking-tight sm:text-4xl">Sign in</h2>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 text-[#5d4a52]">Welcome back. Enter your details to continue.</p>
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 text-[color:var(--muted)]">Welcome back. Enter your details to continue.</p>
           </Reveal>
 
           <Reveal delay={150}>
@@ -276,7 +272,7 @@ export default function SignInForm({
                     type="button"
                     onClick={() => setShow(!show)}
                     aria-label={show ? "Hide password" : "Show password"}
-                    className="grid h-9 w-9 place-items-center rounded-full text-[#5d4a52] transition hover:bg-[#ff9d66]/25 hover:text-[#1f1218]"
+                    className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--muted)] transition hover:bg-[color:var(--accent)]/25 hover:text-[color:var(--ink)]"
                   >
                     <Icon name={show ? "eyeOff" : "eye"} className="h-[18px] w-[18px]" />
                   </button>
@@ -302,11 +298,11 @@ export default function SignInForm({
                     type="checkbox"
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 rounded accent-[#1f1218]"
+                    className="h-4 w-4 rounded accent-[color:var(--ink)]"
                   />
                   Remember me
                 </label>
-                <Link href={forgotHref} className="font-bold text-[#e8641f] hover:underline">
+                <Link href={forgotHref} className="font-bold text-[color:var(--accent-strong)] hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -314,7 +310,7 @@ export default function SignInForm({
               <button
                 type="submit"
                 disabled={locked || busy}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1f1218] px-8 py-4 text-base font-semibold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218] disabled:pointer-events-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1e7be0]"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[color:var(--brand)] px-8 py-4 text-base font-semibold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)] disabled:pointer-events-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1e7be0]"
               >
                 {status === "loading" ? (
                   <>
@@ -337,9 +333,9 @@ export default function SignInForm({
           </Reveal>
 
           <Reveal delay={400}>
-            <p className="mt-7 text-center text-sm text-[#5d4a52]">
+            <p className="mt-7 text-center text-sm text-[color:var(--muted)]">
               Don’t have an account?{" "}
-              <Link href={signUpHref} className="font-bold text-[#1f1218] underline decoration-[#ff9d66] decoration-2 underline-offset-4 hover:text-[#e8641f]">
+              <Link href={signUpHref} className="font-bold text-[color:var(--ink)] underline decoration-[color:var(--accent)] decoration-2 underline-offset-4 hover:text-[color:var(--accent-strong)]">
                 Sign up
               </Link>
             </p>

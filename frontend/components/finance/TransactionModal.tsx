@@ -50,7 +50,7 @@ export default function TransactionModal({ accounts, categories, today, onClose,
               aria-checked={type === t}
               onClick={() => pickType(t)}
               className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors duration-200 ${
-                type === t ? "border-[#1f1218] bg-[#1f1218] text-white" : "border-[#1f1218]/15 hover:bg-[#ff9d66]/25"
+                type === t ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-white" : "border-[color:var(--ink)]/15 hover:bg-[color:var(--accent)]/25"
               }`}
             >
               {t === "out" ? "Money out" : "Money in"}

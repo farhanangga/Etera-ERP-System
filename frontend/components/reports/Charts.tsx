@@ -21,7 +21,7 @@ export function MonthlyBars({ labels, series, active, ariaLabel }: { labels: str
   return (
     <div role="img" aria-label={ariaLabel}>
       <div className="flex gap-3">
-        <div className="flex h-48 flex-col justify-between pb-0 text-right text-[11px] font-semibold text-[#5d4a52]" aria-hidden>
+        <div className="flex h-48 flex-col justify-between pb-0 text-right text-[11px] font-semibold text-[color:var(--muted)]" aria-hidden>
           {ticks.map((t) => (
             <span key={t} className="leading-none">
               {idrShort(t)}
@@ -30,9 +30,9 @@ export function MonthlyBars({ labels, series, active, ariaLabel }: { labels: str
         </div>
         <div className="relative h-48 flex-1">
           {[0, 1, 2].map((i) => (
-            <span key={i} aria-hidden className="absolute inset-x-0 border-t border-dashed border-[#1f1218]/10" style={{ top: `${i * 33.33}%` }} />
+            <span key={i} aria-hidden className="absolute inset-x-0 border-t border-dashed border-[color:var(--ink)]/10" style={{ top: `${i * 33.33}%` }} />
           ))}
-          <span aria-hidden className="absolute inset-x-0 bottom-0 border-t border-[#1f1218]/15" />
+          <span aria-hidden className="absolute inset-x-0 bottom-0 border-t border-[color:var(--ink)]/15" />
           <div className="absolute inset-0 flex items-end justify-around gap-2">
             {labels.map((label, i) => (
               <div key={label} className={`group flex h-full flex-1 items-end justify-center gap-1 transition-opacity duration-300 ${active.includes(i) ? "opacity-100" : "opacity-35 hover:opacity-70"}`}>
@@ -53,13 +53,13 @@ export function MonthlyBars({ labels, series, active, ariaLabel }: { labels: str
         <span className="w-[52px] shrink-0" aria-hidden />
         <div className="flex flex-1 justify-around gap-2">
           {labels.map((l, i) => (
-            <span key={l} className={`flex-1 text-center text-xs font-semibold ${active.includes(i) ? "text-[#1f1218]" : "text-[#5d4a52]"}`}>
+            <span key={l} className={`flex-1 text-center text-xs font-semibold ${active.includes(i) ? "text-[color:var(--ink)]" : "text-[color:var(--muted)]"}`}>
               {l}
             </span>
           ))}
         </div>
       </div>
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-[#5d4a52]">
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-[color:var(--muted)]">
         {series.map((s) => (
           <li key={s.name} className="flex items-center gap-2">
             <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
@@ -81,12 +81,12 @@ export function BarList({ items, dark = 0 }: { items: { label: string; sub?: str
           <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 truncate font-semibold">
               {it.label}
-              {it.sub && <span className="ml-2 text-xs font-normal text-[#5d4a52]">{it.sub}</span>}
+              {it.sub && <span className="ml-2 text-xs font-normal text-[color:var(--muted)]">{it.sub}</span>}
             </span>
             <span className="shrink-0 font-bold tabular-nums">{it.text}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[#1f1218]/10">
-            <div className={`h-full rounded-full ${i < dark ? "bg-[#1f1218]" : "bg-[#ff9d66]"}`} style={{ width: `${(it.value / max) * 100}%` }} />
+          <div className="h-2 overflow-hidden rounded-full bg-[color:var(--ink)]/10">
+            <div className={`h-full rounded-full ${i < dark ? "bg-[color:var(--brand)]" : "bg-[color:var(--accent)]"} text-[color:var(--on-accent)]`} style={{ width: `${(it.value / max) * 100}%` }} />
           </div>
         </li>
       ))}

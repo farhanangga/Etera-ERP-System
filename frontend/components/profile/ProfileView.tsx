@@ -9,7 +9,7 @@ import { Field, btnPrimary, fieldCls } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import type { NotifyKey, ProfileData, StoredProfile } from "./types";
 
-const card = "rounded-[24px] border border-[#1f1218]/10 bg-white p-5 shadow-sm sm:p-6";
+const card = "rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-sm sm:p-6";
 const initials = (name: string) =>
   name
     .split(" ")
@@ -26,9 +26,9 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${checked ? "bg-[#1f1218]" : "bg-[#1f1218]/20"}`}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${checked ? "bg-[color:var(--brand)]" : "bg-[color:var(--ink)]/20"}`}
     >
-      <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full transition-transform duration-200 ${checked ? "translate-x-5 bg-[#ff9d66]" : "translate-x-0 bg-white"}`} />
+      <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full transition-transform duration-200 ${checked ? "translate-x-5 bg-[color:var(--accent)]" : "translate-x-0 bg-[color:var(--surface)]"} text-[color:var(--on-accent)]`} />
     </button>
   );
 }
@@ -127,8 +127,8 @@ export default function ProfileView({ data }: { data: ProfileData }) {
       <Reveal>
         <div>
           <h1 className="text-2xl font-black tracking-tight sm:text-4xl">My profile</h1>
-          <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-          <p className="mt-3 max-w-xl text-[#5d4a52]">Your personal details, password, and preferences. Workspace-wide settings live under Settings.</p>
+          <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+          <p className="mt-3 max-w-xl text-[color:var(--muted)]">Your personal details, password, and preferences. Workspace-wide settings live under Settings.</p>
         </div>
       </Reveal>
 
@@ -136,23 +136,23 @@ export default function ProfileView({ data }: { data: ProfileData }) {
         {/* kartu profil */}
         <Reveal delay={80} className="lg:sticky lg:top-24">
           <aside className={card}>
-            <span className="grid h-20 w-20 place-items-center rounded-full bg-[#ff9d66] text-2xl font-black text-[#1f1218]">{initials(user.name)}</span>
+            <span className="grid h-20 w-20 place-items-center rounded-full bg-[color:var(--accent)] text-2xl font-black text-[color:var(--on-accent)]">{initials(user.name)}</span>
             <h2 className="mt-4 truncate text-xl font-black">{user.name}</h2>
-            <p className="truncate text-sm text-[#5d4a52]">{user.email}</p>
+            <p className="truncate text-sm text-[color:var(--muted)]">{user.email}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Chip tone="brown">{roleInfo[role].label}</Chip>
-              <span className="truncate text-xs font-semibold text-[#5d4a52]">{user.company}</span>
+              <span className="truncate text-xs font-semibold text-[color:var(--muted)]">{user.company}</span>
             </div>
-            <p className="mt-4 text-sm text-[#5d4a52]">{roleInfo[role].description}</p>
+            <p className="mt-4 text-sm text-[color:var(--muted)]">{roleInfo[role].description}</p>
 
-            <div className="mt-5 border-t border-[#1f1218]/10 pt-4">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#5d4a52]">Your access</p>
+            <div className="mt-5 border-t border-[color:var(--ink)]/10 pt-4">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">Your access</p>
               <ul className="flex flex-wrap gap-2">
                 {data.modules.map((m) => {
                   const on = can(m.perm);
                   return (
-                    <li key={m.label} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${on ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#5d4a52] line-through decoration-[#1f1218]/30"}`}>
-                      {on && <Icon name="check" className="h-3 w-3 text-[#ff9d66]" />}
+                    <li key={m.label} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${on ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--muted)] line-through decoration-[color:var(--ink)]/30"}`}>
+                      {on && <Icon name="check" className="h-3 w-3 text-[color:var(--accent)]" />}
                       {m.label}
                     </li>
                   );
@@ -167,7 +167,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
           <Reveal delay={140}>
             <form onSubmit={saveInfo} noValidate className={card}>
               <h2 className="text-lg font-black">Personal information</h2>
-              <p className="mb-5 mt-1 text-sm text-[#5d4a52]">This is how you appear to your team.</p>
+              <p className="mb-5 mt-1 text-sm text-[color:var(--muted)]">This is how you appear to your team.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field id="p-name" label="Full name">
                   <input id="p-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={fieldCls(!!infoError && !name.trim())} />
@@ -176,16 +176,16 @@ export default function ProfileView({ data }: { data: ProfileData }) {
                   <input id="p-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Operations Manager" className={fieldCls()} />
                 </Field>
                 <Field id="p-email" label="Email" hint="Your sign-in ID. Ask an Owner or Admin to change it.">
-                  <input id="p-email" value={user.email} readOnly aria-readonly className={`${fieldCls()} cursor-not-allowed bg-[#1f1218]/[0.04] text-[#5d4a52]`} />
+                  <input id="p-email" value={user.email} readOnly aria-readonly className={`${fieldCls()} cursor-not-allowed bg-[color:var(--ink)]/[0.04] text-[color:var(--muted)]`} />
                 </Field>
                 <Field id="p-phone" label="Phone (optional)">
                   <input id="p-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="0812-3456-7890" className={fieldCls(!!infoError && !!phone.trim())} />
                 </Field>
                 <Field id="p-company" label="Company" hint="Managed in Settings.">
-                  <input id="p-company" value={user.company} readOnly aria-readonly className={`${fieldCls()} cursor-not-allowed bg-[#1f1218]/[0.04] text-[#5d4a52]`} />
+                  <input id="p-company" value={user.company} readOnly aria-readonly className={`${fieldCls()} cursor-not-allowed bg-[color:var(--ink)]/[0.04] text-[color:var(--muted)]`} />
                 </Field>
                 <Field id="p-role" label="Role" hint="Set by an Owner or Admin in Team & Roles.">
-                  <input id="p-role" value={roleInfo[role].label} readOnly aria-readonly className={`${fieldCls()} cursor-not-allowed bg-[#1f1218]/[0.04] text-[#5d4a52]`} />
+                  <input id="p-role" value={roleInfo[role].label} readOnly aria-readonly className={`${fieldCls()} cursor-not-allowed bg-[color:var(--ink)]/[0.04] text-[color:var(--muted)]`} />
                 </Field>
               </div>
               {infoError && (
@@ -205,7 +205,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
           <Reveal delay={200}>
             <section className={card}>
               <h2 className="text-lg font-black">Preferences</h2>
-              <p className="mb-5 mt-1 text-sm text-[#5d4a52]">Language, time zone, and which email notifications you get.</p>
+              <p className="mb-5 mt-1 text-sm text-[color:var(--muted)]">Language, time zone, and which email notifications you get.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field id="p-lang" label="Language">
                   <select id="p-lang" value={language} onChange={(e) => setLanguage(e.target.value)} className={`${fieldCls()} cursor-pointer`}>
@@ -228,12 +228,12 @@ export default function ProfileView({ data }: { data: ProfileData }) {
               </div>
 
               <p className="mb-1 mt-6 text-sm font-black">Email notifications</p>
-              <ul className="divide-y divide-[#1f1218]/10">
+              <ul className="divide-y divide-[color:var(--ink)]/10">
                 {visibleNotify.map((n) => (
                   <li key={n.key} className="flex items-center justify-between gap-4 py-3">
                     <span className="leading-tight">
                       <span className="block text-sm font-semibold">{n.label}</span>
-                      <span className="text-xs text-[#5d4a52]">{n.hint}</span>
+                      <span className="text-xs text-[color:var(--muted)]">{n.hint}</span>
                     </span>
                     <Switch checked={notify[n.key]} onChange={(v) => setNotify({ ...notify, [n.key]: v })} label={n.label} />
                   </li>
@@ -251,7 +251,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
           <Reveal delay={260}>
             <form onSubmit={savePassword} noValidate className={card}>
               <h2 className="text-lg font-black">Password</h2>
-              <p className="mb-5 mt-1 text-sm text-[#5d4a52]">Use at least 8 characters, with a letter and a number.</p>
+              <p className="mb-5 mt-1 text-sm text-[color:var(--muted)]">Use at least 8 characters, with a letter and a number.</p>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field id="pw-cur" label="Current password">
                   <input id="pw-cur" type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" className={fieldCls(!!pwError && !cur)} />
@@ -268,7 +268,7 @@ export default function ProfileView({ data }: { data: ProfileData }) {
                   {pwError}
                 </p>
               )}
-              <p className="mt-4 flex items-start gap-2 rounded-xl bg-[#ff9d66]/15 px-4 py-2.5 text-xs font-semibold">
+              <p className="mt-4 flex items-start gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold">
                 <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
                 Prototype: demo accounts use a fixed password, so this form only checks your input and doesn’t change it yet.
               </p>
@@ -286,11 +286,11 @@ export default function ProfileView({ data }: { data: ProfileData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

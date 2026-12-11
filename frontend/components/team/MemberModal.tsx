@@ -33,29 +33,29 @@ export default function MemberModal({ member, roles, roleInfo, today, canAssignO
     <Modal title="Manage member" onClose={onClose}>
       <div className="grid gap-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#ff9d66]/30 text-sm font-black">{initials(member.name || member.email)}</span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-sm font-black">{initials(member.name || member.email)}</span>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-lg font-black">{member.name || member.email}</p>
-            <p className="truncate text-sm text-[#5d4a52]">{member.email}</p>
+            <p className="truncate text-sm text-[color:var(--muted)]">{member.email}</p>
           </div>
           <Chip tone={statusMeta[member.status].tone}>{statusMeta[member.status].label}</Chip>
         </div>
 
-        <dl className="grid gap-2 rounded-xl bg-[#1f1218]/[0.04] px-4 py-3 text-sm sm:grid-cols-2">
+        <dl className="grid gap-2 rounded-xl bg-[color:var(--ink)]/[0.04] px-4 py-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-semibold text-[#5d4a52]">Current role</dt>
+            <dt className="text-xs font-semibold text-[color:var(--muted)]">Current role</dt>
             <dd className="mt-0.5">
               <Chip tone={roleTone[member.role]}>{roleInfo[member.role].label}</Chip>
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-[#5d4a52]">{invited ? "Invited" : "Last active"}</dt>
+            <dt className="text-xs font-semibold text-[color:var(--muted)]">{invited ? "Invited" : "Last active"}</dt>
             <dd className="mt-0.5 font-semibold">{invited && member.invitedOn ? fmtDate(member.invitedOn) : relTime(member.lastActive, today)}</dd>
           </div>
         </dl>
 
         {blocked ? (
-          <p className="flex items-start gap-2 rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold">{blockedReason}</p>
+          <p className="flex items-start gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold">{blockedReason}</p>
         ) : (
           <>
             <Field id="m-role" label="Role" hint={roleInfo[role].description}>
@@ -69,7 +69,7 @@ export default function MemberModal({ member, roles, roleInfo, today, canAssignO
               </select>
             </Field>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f1218]/10 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--ink)]/10 pt-4">
               <div className="flex flex-wrap items-center gap-2">
                 {confirm ? (
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
@@ -81,24 +81,24 @@ export default function MemberModal({ member, roles, roleInfo, today, canAssignO
                     >
                       Yes
                     </button>
-                    <button type="button" onClick={() => setConfirm(null)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#1f1218]/[0.08]">
+                    <button type="button" onClick={() => setConfirm(null)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
                       No
                     </button>
                   </span>
                 ) : (
                   <>
                     {member.status === "active" && (
-                      <button type="button" onClick={() => setConfirm("suspend")} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[#1f1218]/[0.08]">
+                      <button type="button" onClick={() => setConfirm("suspend")} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
                         Suspend
                       </button>
                     )}
                     {member.status === "suspended" && (
-                      <button type="button" onClick={onReactivate} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[#1f1218]/[0.08]">
+                      <button type="button" onClick={onReactivate} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
                         Reactivate
                       </button>
                     )}
                     {invited && (
-                      <button type="button" onClick={onResend} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[#1f1218]/[0.08]">
+                      <button type="button" onClick={onResend} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
                         Resend invite
                       </button>
                     )}

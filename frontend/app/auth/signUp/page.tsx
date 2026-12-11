@@ -8,12 +8,9 @@ export const metadata: Metadata = {
 
 /* =====================================================================
    DATA HALAMAN SIGN UP (statis) — atur semuanya di sini.
-   Catatan: ini hanya untuk demo/prototipe. Untuk produksi, cek email
-   yang sudah terdaftar dan buat akun lewat API.
+   Pendaftaran dikirim ke backend (POST /api/signUp): email dicek unik di semua
+   perusahaan, lalu dibuat perusahaan baru yang kosong dengan pendaftar sebagai Owner.
    ===================================================================== */
-
-/** Email yang dianggap sudah terdaftar (untuk simulasi error "email sudah dipakai") */
-const existingEmails = ["owner@etera.app", "admin@etera.app", "manager@etera.app", "finance@etera.app", "staff@etera.app"];
 
 /** Pilihan jenis usaha */
 const industries = ["Retail", "Food & Beverage", "Manufacturing", "Distribution", "Services", "Other"];
@@ -38,7 +35,6 @@ const signInHref = "/auth/signIn";
 export default function SignUpPage() {
   return (
     <SignUpForm
-      existingEmails={existingEmails}
       industries={industries}
       copy={copy}
       redirectTo={redirectTo}

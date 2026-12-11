@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { SESSION_KEY, clearSession, readSession, saveSession } from "@/lib/session";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { clearSession } from "@/lib/session";
+import { themeCss } from "@/lib/theme";
 import { AppContext } from "./app-context";
 import Sidebar from "./Sidebar";
 import SignOutModal from "./SignOutModal";
@@ -13,8 +14,8 @@ import type { Permission, Role, SessionUser, ShellConfig } from "./types";
 export default function AppShell({ config, children }: { config: ShellConfig; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<SessionUser | null>(null);
-  const [role, setRole] = useState<Role>("staff");
+  // akun yang login datang dari server (cookie sesi), bukan dari penyimpanan browser
+  const user: SessionUser = config.me;
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
@@ -26,32 +27,14 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
     setSigningOut(false);
   }, [pathname]);
 
-  // baca sesi dari Sign In
-  useEffect(() => {
-    const session = readSession();
-    if (session) {
-      setUser(session);
-      const r = session.role.toLowerCase();
-      setRole(r in config.roleInfo ? (r as Role) : "staff");
-    } else if (config.settings.requireLogin) {
-      router.replace(config.settings.signInHref);
-    } else {
-      setUser(config.settings.fallbackUser);
-      const r = config.settings.fallbackUser.role.toLowerCase();
-      setRole(r in config.roleInfo ? (r as Role) : "owner");
-    }
-  }, [config, router]);
+  // peran akun yang login; izin yang dipakai = izin peran ini milik perusahaannya
+  const role: Role = user.role.toLowerCase() in config.roleInfo ? (user.role.toLowerCase() as Role) : "staff";
 
   const can = (perm: Permission) => config.permissions[role].includes(perm);
 
-  function updateUser(patch: Partial<SessionUser>) {
-    if (!user) return;
-    const next = { ...user, ...patch };
-    setUser(next);
-    try {
-      // simpan di tempat yang sama dengan sesi saat ini (ingat saya = localStorage)
-      saveSession(next, window.localStorage.getItem(SESSION_KEY) !== null);
-    } catch {}
+  /** Data akun sudah disimpan di server; ambil ulang supaya nama/perusahaan di sidebar ikut berubah */
+  function updateUser(_patch: Partial<SessionUser>) {
+    router.refresh();
   }
 
   /** Tombol Sign out hanya membuka konfirmasi; sesi dihapus setelah dikonfirmasi */
@@ -63,21 +46,19 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
     if (signingOut) return;
     setSigningOut(true);
     await new Promise((r) => setTimeout(r, 700));
+    try {
+      await fetch("/api/auth/signOut", { method: "POST" }); // hapus cookie sesi di server
+    } catch {}
     clearSession();
     router.replace(config.settings.signInHref);
   }
 
-  if (!user) {
-    return (
-      <div className="grid min-h-[100svh] place-items-center bg-white">
-        <span className="h-8 w-8 animate-spin rounded-full border-4 border-[#ff9d66] border-t-transparent" aria-label="Loading" />
-      </div>
-    );
-  }
+  const css = useMemo(() => themeCss(config.theme), [config.theme]);
 
   return (
     <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can, updateUser, signOut }}>
-      <div className="app-shell min-h-[100svh] bg-white text-[#1f1218]">
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <div className="app-shell min-h-[100svh] bg-[color:var(--page)] text-[color:var(--ink)]">
         <Sidebar
           menu={config.menu}
           adminMenu={config.adminMenu}

@@ -64,7 +64,7 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
           </Field>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[#1f1218]/10">
+        <div className="overflow-x-auto rounded-xl border border-[color:var(--ink)]/10">
           <MobileList label="Items to receive" from="sm">
             {order.items.map((it) => {
               const p = productOf(it.productId);
@@ -83,7 +83,7 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
                     </MobileField>
                     <MobileField label="Receiving now" wide>
                       {left === 0 ? (
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-[#5d4a52]">
+                        <span className="flex items-center gap-1.5 text-xs font-bold text-[color:var(--muted)]">
                           <Icon name="check" className="h-4 w-4" />
                           Complete
                         </span>
@@ -107,7 +107,7 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
           </MobileList>
           <table className="hidden w-full min-w-[480px] text-left text-sm sm:table">
             <thead>
-              <tr className="bg-[#1f1218]/[0.04] text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+              <tr className="bg-[color:var(--ink)]/[0.04] text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                 <th className="py-2.5 pl-4 pr-3">Item</th>
                 <th className="px-3 py-2.5 text-right">Ordered</th>
                 <th className="px-3 py-2.5 text-right">Received</th>
@@ -119,10 +119,10 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
                 const p = productOf(it.productId);
                 const left = remaining(it.productId, it.qty);
                 return (
-                  <tr key={it.productId} className="border-t border-[#1f1218]/10">
+                  <tr key={it.productId} className="border-t border-[color:var(--ink)]/10">
                     <td className="py-2.5 pl-4 pr-3">
                       <b className="block">{p?.name ?? it.productId}</b>
-                      <span className="text-xs text-[#5d4a52]">{p?.sku}</span>
+                      <span className="text-xs text-[color:var(--muted)]">{p?.sku}</span>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {it.qty} {p?.unit}
@@ -130,7 +130,7 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
                     <td className="px-3 py-2.5 text-right tabular-nums">{got[it.productId] ?? 0}</td>
                     <td className="py-2.5 pl-3 pr-4">
                       {left === 0 ? (
-                        <span className="flex items-center justify-end gap-1.5 text-xs font-bold text-[#5d4a52]">
+                        <span className="flex items-center justify-end gap-1.5 text-xs font-bold text-[color:var(--muted)]">
                           <Icon name="check" className="h-4 w-4" />
                           Complete
                         </span>
@@ -154,7 +154,7 @@ export default function ReceiveModal({ order, got, products, warehouses, today, 
           </table>
         </div>
 
-        <p className="text-xs font-semibold text-[#5d4a52]">Stock is added to the chosen warehouse. If only part of the order arrived, enter what you received and receive the rest later.</p>
+        <p className="text-xs font-semibold text-[color:var(--muted)]">Stock is added to the chosen warehouse. If only part of the order arrived, enter what you received and receive the rest later.</p>
 
         {error && (
           <p role="alert" className="rounded-xl bg-[#c8362b]/10 px-4 py-2.5 text-sm font-semibold text-[#9f2a20]">

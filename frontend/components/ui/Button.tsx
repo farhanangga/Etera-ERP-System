@@ -4,12 +4,12 @@ import { Icon } from "./Icon";
 
 // Hover sederhana: hanya ganti warna
 const variants = {
-  orange: "bg-[#ff9d66] text-[#1f1218] hover:bg-[#1f1218] hover:text-white",
-  dark: "bg-[#1f1218] text-white hover:bg-[#ff9d66] hover:text-[#1f1218]",
-  outline: "bg-transparent text-[#1f1218] ring-2 ring-inset ring-[#1f1218] hover:bg-[#1f1218] hover:text-white",
-  accent: "bg-[#ff9d66] text-[#1f1218] hover:bg-white",
-  mauve: "bg-[#7a5561] text-white hover:bg-[#1f1218]",
-  light: "bg-white text-[#1f1218] hover:bg-[#1f1218] hover:text-white",
+  orange: "bg-[color:var(--accent)] text-[color:var(--on-accent)] hover:bg-[color:var(--brand)] hover:text-white",
+  dark: "bg-[color:var(--brand)] text-white hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]",
+  outline: "bg-transparent text-[color:var(--ink)] ring-2 ring-inset ring-[color:var(--ink)] hover:bg-[color:var(--brand)] hover:text-white",
+  accent: "bg-[color:var(--accent)] text-[color:var(--on-accent)] hover:bg-[color:var(--surface)]",
+  mauve: "bg-[color:var(--muted)] text-white hover:bg-[color:var(--brand)]",
+  light: "bg-[color:var(--surface)] text-[color:var(--ink)] hover:bg-[color:var(--brand)] hover:text-white",
 } as const;
 
 const sizes = {

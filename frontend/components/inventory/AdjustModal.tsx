@@ -79,11 +79,11 @@ export default function AdjustModal({ products, warehouses, initialProductId, on
                 aria-checked={type === t.value}
                 onClick={() => setType(t.value)}
                 className={`rounded-xl border px-3 py-2.5 text-left transition-colors duration-200 ${
-                  type === t.value ? "border-[#1f1218] bg-[#1f1218] text-white" : "border-[#1f1218]/15 hover:bg-[#ff9d66]/25"
+                  type === t.value ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-white" : "border-[color:var(--ink)]/15 hover:bg-[color:var(--accent)]/25"
                 }`}
               >
                 <b className="block text-sm">{t.label}</b>
-                <span className={`text-[11px] leading-tight ${type === t.value ? "text-white/70" : "text-[#5d4a52]"}`}>{t.hint}</span>
+                <span className={`text-[11px] leading-tight ${type === t.value ? "text-white/70" : "text-[color:var(--muted)]"}`}>{t.hint}</span>
               </button>
             ))}
           </div>
@@ -93,7 +93,7 @@ export default function AdjustModal({ products, warehouses, initialProductId, on
           <input id="a-qty" type="number" min={0} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" className={fieldCls(!!error)} />
         </Field>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold">
           <span>
             Current: <b className="font-black">{current}</b> {product?.unit}
           </span>

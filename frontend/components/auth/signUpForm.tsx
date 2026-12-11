@@ -6,7 +6,6 @@ import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
 import Reveal from "@/components/ui/Reveal";
-import { saveSession } from "@/lib/session";
 
 export type SignUpCopy = {
   lines: string[];
@@ -15,7 +14,6 @@ export type SignUpCopy = {
 };
 
 type Props = {
-  existingEmails: string[];
   industries: string[];
   copy: SignUpCopy;
   redirectTo?: string;
@@ -37,8 +35,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const strengthLabels = ["Too weak", "Weak", "Fair", "Good", "Strong"];
 
 const inputBase =
-  "h-12 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] outline-none transition placeholder:text-[#5d4a52]/60 focus:ring-4";
-const inputOk = "border-[#1f1218]/15 hover:border-[#1f1218]/30 focus:border-[#ff9d66] focus:ring-[#ff9d66]/25";
+  "h-12 w-full rounded-2xl border bg-[color:var(--surface)] pl-11 pr-4 text-[15px] outline-none transition placeholder:text-[color:var(--muted)]/60 focus:ring-4";
+const inputOk = "border-[color:var(--ink)]/15 hover:border-[color:var(--ink)]/30 focus:border-[color:var(--accent)] focus:ring-[color:var(--accent)]/25";
 const inputBad = "border-[#c8362b] focus:ring-[#c8362b]/20";
 
 function strength(p: string) {
@@ -50,13 +48,11 @@ function strength(p: string) {
   return s;
 }
 
-function validate(v: Values, existingEmails: string[]): Errors {
+function validate(v: Values): Errors {
   const e: Errors = {};
   if (v.name.trim().length < 2) e.name = "Please enter your full name.";
   if (!v.email.trim()) e.email = "Please enter your email.";
   else if (!EMAIL_RE.test(v.email.trim())) e.email = "Enter a valid email address.";
-  else if (existingEmails.some((m) => m.toLowerCase() === v.email.trim().toLowerCase()))
-    e.email = "This email is already registered. Try signing in.";
   if (v.company.trim().length < 2) e.company = "Please enter your company name.";
   if (!v.industry) e.industry = "Choose your industry.";
   if (v.password.length < 8) e.password = "Use at least 8 characters.";
@@ -90,7 +86,7 @@ function Field({
       <div className="group relative">
         <Icon
           name={icon}
-          className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#5d4a52] transition-colors group-focus-within:text-[#e8641f]"
+          className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[color:var(--muted)] transition-colors group-focus-within:text-[color:var(--accent-strong)]"
         />
         {children}
         {right && <div className="absolute right-2 top-1/2 -translate-y-1/2">{right}</div>}
@@ -111,7 +107,7 @@ function EyeToggle({ show, onClick }: { show: boolean; onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label={show ? "Hide password" : "Show password"}
-      className="grid h-9 w-9 place-items-center rounded-full text-[#5d4a52] transition hover:bg-[#ff9d66]/25 hover:text-[#1f1218]"
+      className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--muted)] transition hover:bg-[color:var(--accent)]/25 hover:text-[color:var(--ink)]"
     >
       <Icon name={show ? "eyeOff" : "eye"} className="h-[18px] w-[18px]" />
     </button>
@@ -119,7 +115,6 @@ function EyeToggle({ show, onClick }: { show: boolean; onClick: () => void }) {
 }
 
 export default function SignUpForm({
-  existingEmails,
   industries,
   copy,
   redirectTo = "/dashboard",
@@ -141,12 +136,19 @@ export default function SignUpForm({
   const [showConfirm, setShowConfirm] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
 
-  const errors = validate(values, existingEmails);
+  // kesalahan dari server (mis. email sudah terdaftar): hilang begitu kolomnya diubah
+  const [serverErrors, setServerErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | undefined>();
+  const errors: Errors = { ...validate(values), ...serverErrors };
   const err = (k: keyof Values) => (touched[k] || submitted ? errors[k] : undefined);
   const score = strength(values.password);
   const busy = status !== "idle";
 
-  const set = <K extends keyof Values>(k: K, val: Values[K]) => setValues((v) => ({ ...v, [k]: val }));
+  const set = <K extends keyof Values>(k: K, val: Values[K]) => {
+    setValues((v) => ({ ...v, [k]: val }));
+    setServerErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+    setFormError(undefined);
+  };
   const blur = (k: keyof Values) => setTouched((t) => ({ ...t, [k]: true }));
   const cls = (k: keyof Values) => `${inputBase} ${err(k) ? inputBad : inputOk}`;
 
@@ -157,14 +159,45 @@ export default function SignUpForm({
     if (Object.keys(errors).length) return;
 
     setStatus("loading");
-    await new Promise((r) => setTimeout(r, 900)); // simulasi request
+    setFormError(undefined);
 
-    saveSession({ name: values.name.trim(), email: values.email.trim(), role: "Owner", company: values.company.trim() }, true);
+    let res: Response | null = null;
+    let json: { success?: boolean; message?: string; field?: string } | null = null;
+    try {
+      // dibuat di server: perusahaan baru (kosong) + akun Owner, lalu cookie sesi dipasang
+      res = await fetch("/api/auth/signUp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name.trim(),
+          email: values.email.trim(),
+          company: values.company.trim(),
+          industry: values.industry,
+          password: values.password,
+        }),
+      });
+      json = await res.json().catch(() => null);
+    } catch {
+      // jaringan putus
+    }
+
+    if (!res || !json) {
+      setStatus("idle");
+      setFormError("Can’t reach the server. Please try again.");
+      return;
+    }
+    if (!res.ok || !json.success) {
+      setStatus("idle");
+      const field = json.field as keyof Values | undefined;
+      if (field && field in values) setServerErrors({ [field]: json.message ?? "Please check this field." });
+      else setFormError(json.message ?? "Something went wrong. Please try again.");
+      return;
+    }
     setStatus("success");
   }
 
   return (
-    <div className="relative grid min-h-[100svh] overflow-hidden bg-white text-[#1f1218] lg:grid-cols-[1.1fr_1fr]">
+    <div className="relative grid min-h-[100svh] overflow-hidden bg-[color:var(--surface)] text-[color:var(--ink)] lg:grid-cols-[1.1fr_1fr]">
       {/* latar grid bersama */}
       <div
         aria-hidden
@@ -172,9 +205,9 @@ export default function SignUpForm({
       />
 
       {/* ===== Panel oranye (kiri) ===== */}
-      <aside className="relative z-10 flex flex-col overflow-hidden rounded-br-[32px] bg-[#ff9d66] px-6 pb-10 pt-6 sm:px-10 lg:mb-10 lg:rounded-br-[44px] lg:px-14 lg:pt-8">
+      <aside className="relative z-10 flex flex-col overflow-hidden rounded-br-[32px] bg-[color:var(--accent)] px-6 pb-10 pt-6 sm:px-10 lg:mb-10 lg:rounded-br-[44px] lg:px-14 lg:pt-8 text-[color:var(--on-accent)]">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-white/15" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-36 left-[28%] h-80 w-80 rounded-full bg-[#1f1218]/[0.06]" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-36 left-[28%] h-80 w-80 rounded-full bg-[color:var(--ink)]/[0.06]" />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(31,18,24,.16)_1.5px,transparent_1.5px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom_left,black,transparent_55%)]"
@@ -212,15 +245,15 @@ export default function SignUpForm({
             </Reveal>
 
             <Reveal delay={750} className="mt-6 hidden max-w-[30rem] md:block">
-              <ol className="grid gap-4 rounded-2xl bg-white p-5 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5">
+              <ol className="grid gap-4 rounded-2xl bg-[color:var(--surface)] p-5 shadow-[0_16px_32px_-14px_rgba(31,18,24,.45)] ring-1 ring-[color:var(--ink)]/5">
                 {copy.steps.map((s, i) => (
                   <li key={s.title} className="group flex items-start gap-3">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#ff9d66] text-sm font-black transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[color:var(--accent)] text-sm font-black transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 text-[color:var(--on-accent)]">
                       {i + 1}
                     </span>
                     <span className="leading-snug">
                       <b className="block text-sm">{s.title}</b>
-                      <span className="text-[13px] text-[#5d4a52]">{s.text}</span>
+                      <span className="text-[13px] text-[color:var(--muted)]">{s.text}</span>
                     </span>
                   </li>
                 ))}
@@ -235,19 +268,19 @@ export default function SignUpForm({
         <div className="w-full max-w-[26rem]">
           {status === "success" ? (
             <Reveal variant="scale">
-              <div className="rounded-[28px] bg-white p-8 text-center shadow-[0_24px_48px_-24px_rgba(31,18,24,.45)] ring-1 ring-[#1f1218]/5">
-                <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#ff9d66]">
+              <div className="rounded-[28px] bg-[color:var(--surface)] p-8 text-center shadow-[0_24px_48px_-24px_rgba(31,18,24,.45)] ring-1 ring-[color:var(--ink)]/5">
+                <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
                   <Icon name="check" className="h-8 w-8" />
                 </span>
                 <h2 className="mt-5 text-2xl font-black tracking-tight">Account created</h2>
-                <p className="mt-2 text-[#5d4a52]">
-                  Welcome, {values.name.trim().split(" ")[0]}. We sent a verification link to{" "}
-                  <b className="text-[#1f1218]">{values.email.trim()}</b>.
+                <p className="mt-2 text-[color:var(--muted)]">
+                  Welcome, {values.name.trim().split(" ")[0]}. <b className="text-[color:var(--ink)]">{values.company.trim()}</b> is
+                  ready. It starts empty: add your products, customers, and suppliers, then invite your team.
                 </p>
                 <button
                   type="button"
                   onClick={() => router.push(redirectTo)}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#1f1218] px-8 py-4 text-base font-semibold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218]"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[color:var(--brand)] px-8 py-4 text-base font-semibold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]"
                 >
                   Go to dashboard
                   <Icon name="arrow" className="h-4 w-4" />
@@ -258,8 +291,8 @@ export default function SignUpForm({
             <>
               <Reveal>
                 <h2 className="text-3xl font-black tracking-tight sm:text-4xl">Create account</h2>
-                <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-                <p className="mt-3 text-[#5d4a52]">Set up your company workspace in a few steps.</p>
+                <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+                <p className="mt-3 text-[color:var(--muted)]">Set up your company workspace in a few steps.</p>
               </Reveal>
 
               <Reveal delay={150}>
@@ -312,16 +345,16 @@ export default function SignUpForm({
                         onChange={(e) => set("industry", e.target.value)}
                         onBlur={() => blur("industry")}
                         aria-invalid={!!err("industry")}
-                        className={`${cls("industry")} cursor-pointer appearance-none pr-10 ${values.industry ? "" : "text-[#5d4a52]/60"}`}
+                        className={`${cls("industry")} cursor-pointer appearance-none pr-10 ${values.industry ? "" : "text-[color:var(--muted)]/60"}`}
                       >
                         <option value="">Select…</option>
                         {industries.map((i) => (
-                          <option key={i} value={i} className="text-[#1f1218]">
+                          <option key={i} value={i} className="text-[color:var(--ink)]">
                             {i}
                           </option>
                         ))}
                       </select>
-                      <Icon name="chevron" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5d4a52]" />
+                      <Icon name="chevron" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--muted)]" />
                     </Field>
                   </div>
 
@@ -352,12 +385,12 @@ export default function SignUpForm({
                             <span
                               key={n}
                               className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-                                score >= n ? (score === 4 ? "bg-[#1f1218]" : "bg-[#ff9d66]") : "bg-[#1f1218]/10"
-                              }`}
+                                score >= n ? (score === 4 ? "bg-[color:var(--brand)]" : "bg-[color:var(--accent)]") : "bg-[color:var(--ink)]/10"
+                              } text-[color:var(--on-accent)]`}
                             />
                           ))}
                         </div>
-                        <span className="w-16 text-right text-xs font-bold text-[#5d4a52]">{strengthLabels[score]}</span>
+                        <span className="w-16 text-right text-xs font-bold text-[color:var(--muted)]">{strengthLabels[score]}</span>
                       </div>
                     )}
                   </div>
@@ -391,15 +424,15 @@ export default function SignUpForm({
                           set("terms", e.target.checked);
                           blur("terms");
                         }}
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#1f1218]"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[color:var(--ink)]"
                       />
                       <span>
                         I agree to the{" "}
-                        <Link href="/terms" className="font-bold text-[#e8641f] hover:underline">
+                        <Link href="/terms" className="font-bold text-[color:var(--accent-strong)] hover:underline">
                           Terms of Service
                         </Link>{" "}
                         and{" "}
-                        <Link href="/privacy" className="font-bold text-[#e8641f] hover:underline">
+                        <Link href="/privacy" className="font-bold text-[color:var(--accent-strong)] hover:underline">
                           Privacy Policy
                         </Link>
                         .
@@ -413,10 +446,17 @@ export default function SignUpForm({
                     )}
                   </div>
 
+                  {formError && (
+                    <p role="alert" className="flex items-center gap-1.5 rounded-2xl bg-[#c8362b]/10 px-4 py-3 text-[13px] font-semibold text-[#9f2a20]">
+                      <Icon name="alert" className="h-4 w-4 shrink-0" />
+                      {formError}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
                     disabled={busy}
-                    className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[#1f1218] px-8 py-4 text-base font-semibold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218] disabled:pointer-events-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1e7be0]"
+                    className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[color:var(--brand)] px-8 py-4 text-base font-semibold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)] disabled:pointer-events-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1e7be0]"
                   >
                     {status === "loading" ? (
                       <>
@@ -434,9 +474,9 @@ export default function SignUpForm({
               </Reveal>
 
               <Reveal delay={300}>
-                <p className="mt-7 text-center text-sm text-[#5d4a52]">
+                <p className="mt-7 text-center text-sm text-[color:var(--muted)]">
                   Already have an account?{" "}
-                  <Link href={signInHref} className="font-bold text-[#1f1218] underline decoration-[#ff9d66] decoration-2 underline-offset-4 hover:text-[#e8641f]">
+                  <Link href={signInHref} className="font-bold text-[color:var(--ink)] underline decoration-[color:var(--accent)] decoration-2 underline-offset-4 hover:text-[color:var(--accent-strong)]">
                     Sign in
                   </Link>
                 </p>

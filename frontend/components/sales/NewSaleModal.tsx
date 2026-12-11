@@ -108,7 +108,7 @@ export default function NewSaleModal({ customers, products, today, taxRate, canC
               const p = productOf(l.productId);
               const q = Number(l.qty);
               return (
-                <li key={l.key} className="grid gap-2 rounded-xl bg-[#1f1218]/[0.04] p-2 sm:grid-cols-[1fr_84px_120px_36px] sm:items-center">
+                <li key={l.key} className="grid gap-2 rounded-xl bg-[color:var(--ink)]/[0.04] p-2 sm:grid-cols-[1fr_84px_120px_36px] sm:items-center">
                   <select
                     aria-label="Product"
                     value={l.productId}
@@ -145,7 +145,7 @@ export default function NewSaleModal({ customers, products, today, taxRate, canC
               );
             })}
           </ul>
-          <button type="button" onClick={addLine} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-[#e8641f] transition-colors duration-200 hover:bg-[#ff9d66]/20">
+          <button type="button" onClick={addLine} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-[color:var(--accent-strong)] transition-colors duration-200 hover:bg-[color:var(--accent)]/20">
             <Icon name="plus" className="h-4 w-4" />
             Add item
           </button>
@@ -160,7 +160,7 @@ export default function NewSaleModal({ customers, products, today, taxRate, canC
           </Field>
         </div>
 
-        <dl className="grid gap-1.5 rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm">
+        <dl className="grid gap-1.5 rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm">
           <div className="flex justify-between">
             <dt className="font-semibold">Subtotal</dt>
             <dd className="font-bold tabular-nums">{idr(subtotal)}</dd>
@@ -175,14 +175,14 @@ export default function NewSaleModal({ customers, products, today, taxRate, canC
             <dt className="font-semibold">VAT {Math.round(taxRate * 100)}%</dt>
             <dd className="font-bold tabular-nums">{idr(tax)}</dd>
           </div>
-          <div className="flex items-center justify-between border-t border-[#1f1218]/10 pt-2 text-base">
+          <div className="flex items-center justify-between border-t border-[color:var(--ink)]/10 pt-2 text-base">
             <dt className="font-black">Total</dt>
             <dd className="font-black tabular-nums">{idr(total)}</dd>
           </div>
         </dl>
 
         {!canConfirm && (
-          <p className="flex items-center gap-2 text-xs font-semibold text-[#5d4a52]">
+          <p className="flex items-center gap-2 text-xs font-semibold text-[color:var(--muted)]">
             <Chip tone="soft">Draft</Chip> Your role saves new orders as drafts. A Manager or Admin confirms them.
           </p>
         )}

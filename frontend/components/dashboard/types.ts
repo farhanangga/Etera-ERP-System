@@ -48,6 +48,8 @@ export type SessionUser = { name: string; email: string; role: string; company: 
 export type MenuItem = { label: string; href: string; icon: IconName; perm: Permission; ready: boolean };
 
 /** Konfigurasi yang dipakai bersama oleh semua halaman (sidebar, topbar, izin) */
+export type ThemeConfig = { mode: "light" | "dark"; id: string; colors: { primary: string; accent: string; background: string } };
+
 export type ShellConfig = {
   settings: {
     /** tampilkan pilihan "Viewing as" untuk mencoba semua peran (matikan sebelum rilis) */
@@ -61,6 +63,10 @@ export type ShellConfig = {
   };
   roleInfo: Record<Role, { label: string; description: string }>;
   permissions: Record<Role, Permission[]>;
+  /** akun yang sedang login (dari sesi di server) */
+  me: SessionUser;
+  /** warna tema perusahaan */
+  theme: ThemeConfig;
   menu: MenuItem[];
   adminMenu: MenuItem[];
   notifications: { text: string; time: string }[];

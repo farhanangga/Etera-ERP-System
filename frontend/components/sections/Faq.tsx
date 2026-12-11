@@ -18,7 +18,7 @@ export default function Faq() {
             const isOpen = open === i;
             return (
               <Reveal key={f.q} delay={i * 90}>
-                <div className="border-b border-[#1f1218]/15">
+                <div className="border-b border-[color:var(--ink)]/15">
                   <button
                     type="button"
                     id={`faq-btn-${i}`}
@@ -27,9 +27,9 @@ export default function Faq() {
                     onClick={() => setOpen(isOpen ? null : i)}
                     className="group flex w-full items-center justify-between gap-4 py-5 text-left text-base font-bold sm:text-lg"
                   >
-                    <span className="transition-colors duration-300 group-hover:text-[#e8641f]">{f.q}</span>
+                    <span className="transition-colors duration-300 group-hover:text-[color:var(--accent-strong)]">{f.q}</span>
                     <span
-                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218] transition duration-300 group-hover:bg-[#1f1218] group-hover:text-[#ff9d66] ${
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)] transition duration-300 group-hover:bg-[color:var(--brand)] group-hover:text-[color:var(--accent)] ${
                         isOpen ? "rotate-45" : ""
                       }`}
                     >
@@ -45,7 +45,7 @@ export default function Faq() {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="max-w-[42rem] pb-5 leading-relaxed text-[#5d4a52]">{f.a}</p>
+                      <p className="max-w-[42rem] pb-5 leading-relaxed text-[color:var(--muted)]">{f.a}</p>
                     </div>
                   </div>
                 </div>

@@ -10,6 +10,7 @@ import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import Reveal from "@/components/ui/Reveal";
 import { Pager } from "@/components/purchasing/parts";
+import PartyModal, { type PartyPayload } from "@/components/ui/PartyModal";
 import { addDays, calcOrder, fmtDate, idr, isBooked, orderMeta, payMeta } from "./helpers";
 import NewSaleModal, { type NewSalePayload } from "./NewSaleModal";
 import OrderModal from "./OrderModal";
@@ -27,7 +28,7 @@ function Select({ label, value, onChange, children }: { label: string; value: st
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 cursor-pointer appearance-none rounded-full border border-[#1f1218]/10 bg-white pl-4 pr-9 text-sm font-semibold outline-none transition hover:border-[#1f1218]/30 focus:border-[#ff9d66] focus:ring-4 focus:ring-[#ff9d66]/25"
+        className="h-10 cursor-pointer appearance-none rounded-full border border-[color:var(--ink)]/10 bg-[color:var(--surface)] pl-4 pr-9 text-sm font-semibold outline-none transition hover:border-[color:var(--ink)]/30 focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent)]/25"
       >
         {children}
       </select>
@@ -42,14 +43,14 @@ function SearchBox({ label, value, onChange, placeholder }: { label: string; val
       <span className="sr-only">{label}</span>
       <Icon
         name="search"
-        className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#5d4a52] transition-colors group-focus-within:text-[#e8641f]"
+        className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[color:var(--muted)] transition-colors group-focus-within:text-[color:var(--accent-strong)]"
       />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-full border border-[#1f1218]/10 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-[#5d4a52]/60 focus:border-[#ff9d66] focus:ring-4 focus:ring-[#ff9d66]/25"
+        className="h-10 w-full rounded-full border border-[color:var(--ink)]/10 bg-[color:var(--surface)] pl-11 pr-4 text-sm outline-none transition placeholder:text-[color:var(--muted)]/60 focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent)]/25"
       />
     </label>
   );
@@ -57,13 +58,13 @@ function SearchBox({ label, value, onChange, placeholder }: { label: string; val
 
 function Kpi({ icon, label, value, note }: { icon: IconName; label: string; value: string; note: string }) {
   return (
-    <div className="group h-full rounded-[24px] border border-[#1f1218]/10 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#ff9d66] hover:shadow-[0_18px_40px_-22px_rgba(255,157,102,.9)]">
-      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff9d66]/25 transition-colors duration-300 group-hover:bg-[#ff9d66]">
+    <div className="group h-full rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[color:var(--accent)] hover:shadow-[0_18px_40px_-22px_rgba(255,157,102,.9)]">
+      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[color:var(--accent)]/25 transition-colors duration-300 group-hover:bg-[color:var(--accent)]">
         <Icon name={icon} className="h-5 w-5" />
       </span>
-      <p className="mt-4 text-sm font-semibold text-[#5d4a52]">{label}</p>
+      <p className="mt-4 text-sm font-semibold text-[color:var(--muted)]">{label}</p>
       <p className="mt-1 text-2xl font-black tracking-tight">{value}</p>
-      <p className="mt-1 text-xs font-semibold text-[#5d4a52]">{note}</p>
+      <p className="mt-1 text-xs font-semibold text-[color:var(--muted)]">{note}</p>
     </div>
   );
 }
@@ -72,7 +73,7 @@ function Empty({ title, text, onClear }: { title: string; text: string; onClear?
   return (
     <div className="px-5 py-14 text-center">
       <p className="font-black">{title}</p>
-      <p className="mt-1 text-sm text-[#5d4a52]">{text}</p>
+      <p className="mt-1 text-sm text-[color:var(--muted)]">{text}</p>
       {onClear && (
         <button type="button" onClick={onClear} className={`${btnGhost} mt-4`}>
           Clear filters
@@ -219,6 +220,15 @@ export default function SalesView({ data }: { data: SalesData }) {
   const payable = calcs.filter((c) => isBooked(c.order.status) && c.balance > 0);
 
   /* ---------- aksi ---------- */
+  const [addCustomer, setAddCustomer] = useState(false);
+  async function createCustomer(p: PartyPayload) {
+    if (busy) return;
+    const res = await send("POST", "sales/customers", p);
+    if (!res.ok) return setToast(res.message);
+    setAddCustomer(false);
+    setToast(`${p.name} added to your customers`);
+  }
+
   async function createOrder(p: NewSalePayload) {
     if (busy) return;
     const res = await send<Order>("POST", "sales/orders", p);
@@ -257,12 +267,12 @@ export default function SalesView({ data }: { data: SalesData }) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Reveal variant="scale">
-          <div className="rounded-[28px] border border-[#1f1218]/10 bg-white p-8 text-center shadow-sm">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#ff9d66]/25">
+          <div className="rounded-[28px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-8 text-center shadow-sm">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[color:var(--accent)]/25">
               <Icon name="shield" className="h-7 w-7" />
             </span>
             <h1 className="mt-5 text-2xl font-black tracking-tight">No access to Sales</h1>
-            <p className="mt-2 text-[#5d4a52]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
+            <p className="mt-2 text-[color:var(--muted)]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
             <Link href="/dashboard" className={`${btnPrimary} mt-6`}>
               Back to dashboard
             </Link>
@@ -295,8 +305,8 @@ export default function SalesView({ data }: { data: SalesData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Sales</h1>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 max-w-xl text-[#5d4a52]">
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">
               {canAll ? "Create orders, follow them to delivery, and keep track of what customers still owe." : "Create orders and follow the ones you made."}
             </p>
           </div>
@@ -330,7 +340,7 @@ export default function SalesView({ data }: { data: SalesData }) {
       {/* tab */}
       {tabs.length > 1 && (
         <Reveal delay={150}>
-          <div role="tablist" aria-label="Sales sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[#1f1218]/[0.06] p-1">
+          <div role="tablist" aria-label="Sales sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[color:var(--ink)]/[0.06] p-1">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -338,7 +348,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${tab === t.id ? "bg-[#1f1218] text-white" : "text-[#5d4a52] hover:text-[#1f1218]"}`}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${tab === t.id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"}`}
               >
                 {t.label}
               </button>
@@ -350,7 +360,7 @@ export default function SalesView({ data }: { data: SalesData }) {
       {/* ===== ORDER ===== */}
       {tab === "orders" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search orders" value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Search order or customer…" />
               <Select label="Payment" value={payF} onChange={(v) => (setPayF(v as PayFilter), setPage(1))}>
@@ -369,7 +379,7 @@ export default function SalesView({ data }: { data: SalesData }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
               {statusChips.map(([id, label]) => (
                 <button
                   key={id}
@@ -377,16 +387,16 @@ export default function SalesView({ data }: { data: SalesData }) {
                   aria-pressed={statusF === id}
                   onClick={() => (setStatusF(id), setPage(1))}
                   className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                    statusF === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"
+                    statusF === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"
                   }`}
                 >
                   {label}
-                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-white"}`}>{counts[id]}</span>
+                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-[color:var(--surface)]"}`}>{counts[id]}</span>
                 </button>
               ))}
             </div>
 
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Orders">
                 {pageRows.map((c) => {
                   const cust = customerOf(c.order.customerId);
@@ -400,7 +410,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                       />
                       <p className="mt-2 text-sm">
                         <span className="font-semibold">{cust?.name ?? "—"}</span>
-                        <span className="text-xs text-[#5d4a52]"> · {canAll ? `by ${c.order.createdBy}` : cust?.city}</span>
+                        <span className="text-xs text-[color:var(--muted)]"> · {canAll ? `by ${c.order.createdBy}` : cust?.city}</span>
                       </p>
                       <MobileChips>
                         <Chip tone={orderMeta[c.order.status].tone}>{orderMeta[c.order.status].label}</Chip>
@@ -408,7 +418,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                         {booked && c.overdue && <Chip tone="red">Overdue</Chip>}
                       </MobileChips>
                       {booked && c.balance > 0 && (
-                        <p className="mt-2 text-xs text-[#5d4a52]">
+                        <p className="mt-2 text-xs text-[color:var(--muted)]">
                           {idr(c.balance)} due {fmtDate(c.order.dueDate)}
                         </p>
                       )}
@@ -416,7 +426,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                         <button
                           type="button"
                           onClick={() => setDetailId(c.order.id)}
-                          className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                          className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                         >
                           View
                         </button>
@@ -427,7 +437,7 @@ export default function SalesView({ data }: { data: SalesData }) {
               </MobileList>
               <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Order</th>
                     <th className="px-3 py-3">Customer</th>
                     <th className="px-3 py-3">Status</th>
@@ -443,14 +453,14 @@ export default function SalesView({ data }: { data: SalesData }) {
                     const cust = customerOf(c.order.customerId);
                     const booked = isBooked(c.order.status);
                     return (
-                      <tr key={c.order.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                      <tr key={c.order.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <b className="block">{c.order.number}</b>
-                          <span className="text-xs text-[#5d4a52]">{fmtDate(c.order.date)}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{fmtDate(c.order.date)}</span>
                         </td>
                         <td className="px-3 py-3">
                           <b className="block font-semibold">{cust?.name ?? "—"}</b>
-                          <span className="text-xs text-[#5d4a52]">{canAll ? `by ${c.order.createdBy}` : cust?.city}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{canAll ? `by ${c.order.createdBy}` : cust?.city}</span>
                         </td>
                         <td className="px-3 py-3">
                           <Chip tone={orderMeta[c.order.status].tone}>{orderMeta[c.order.status].label}</Chip>
@@ -462,10 +472,10 @@ export default function SalesView({ data }: { data: SalesData }) {
                                 <Chip tone={payMeta[c.pay].tone}>{payMeta[c.pay].label}</Chip>
                                 {c.overdue && <Chip tone="red">Overdue</Chip>}
                               </span>
-                              {c.balance > 0 && <span className="text-xs text-[#5d4a52]">{idr(c.balance)} due {fmtDate(c.order.dueDate)}</span>}
+                              {c.balance > 0 && <span className="text-xs text-[color:var(--muted)]">{idr(c.balance)} due {fmtDate(c.order.dueDate)}</span>}
                             </div>
                           ) : (
-                            <span className="text-[#5d4a52]">—</span>
+                            <span className="text-[color:var(--muted)]">—</span>
                           )}
                         </td>
                         <td className="px-3 py-3 text-right font-bold tabular-nums">{idr(c.total)}</td>
@@ -474,7 +484,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                             <button
                               type="button"
                               onClick={() => setDetailId(c.order.id)}
-                              className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                              className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                             >
                               View
                             </button>
@@ -496,12 +506,17 @@ export default function SalesView({ data }: { data: SalesData }) {
       {/* ===== PELANGGAN ===== */}
       {tab === "customers" && canAll && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search customers" value={cq} onChange={(v) => (setCq(v), setCpage(1))} placeholder="Search name or city…" />
-              <p className="text-sm text-[#5d4a52] sm:ml-auto">{customerRows.length} customers</p>
+              <p className="text-sm text-[color:var(--muted)] sm:ml-auto">{customerRows.length} customers</p>
+              {can("sales:manage") && (
+                <button type="button" onClick={() => setAddCustomer(true)} className={btnPrimary}>
+                  Add customer
+                </button>
+              )}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Customers">
                 {cPageRows.map(({ c, orders: n, total, balance, overdue }) => (
                   <MobileItem key={c.id}>
@@ -518,7 +533,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                       {canPay && (
                         <MobileField label="Outstanding" wide>
                           <span className="inline-flex items-center gap-2">
-                            <b className={`tabular-nums ${balance > 0 ? "" : "text-[#5d4a52]"}`}>{idr(balance)}</b>
+                            <b className={`tabular-nums ${balance > 0 ? "" : "text-[color:var(--muted)]"}`}>{idr(balance)}</b>
                             {overdue && <Chip tone="red">Overdue</Chip>}
                           </span>
                         </MobileField>
@@ -529,7 +544,7 @@ export default function SalesView({ data }: { data: SalesData }) {
               </MobileList>
               <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Customer</th>
                     <th className="px-3 py-3">Terms</th>
                     <th className="px-3 py-3 text-right">Orders</th>
@@ -539,10 +554,10 @@ export default function SalesView({ data }: { data: SalesData }) {
                 </thead>
                 <tbody>
                   {cPageRows.map(({ c, orders: n, total, balance, overdue }) => (
-                    <tr key={c.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={c.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">
                         <b className="block">{c.name}</b>
-                        <span className="text-xs text-[#5d4a52]">
+                        <span className="text-xs text-[color:var(--muted)]">
                           {c.city}
                           {c.phone ? ` · ${c.phone}` : ""}
                         </span>
@@ -554,7 +569,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                         <td className="py-3 pl-3 pr-5 text-right">
                           <span className="inline-flex items-center justify-end gap-2">
                             {overdue && <Chip tone="red">Overdue</Chip>}
-                            <b className={`tabular-nums ${balance > 0 ? "" : "text-[#5d4a52]"}`}>{idr(balance)}</b>
+                            <b className={`tabular-nums ${balance > 0 ? "" : "text-[color:var(--muted)]"}`}>{idr(balance)}</b>
                           </span>
                         </td>
                       )}
@@ -572,20 +587,20 @@ export default function SalesView({ data }: { data: SalesData }) {
       {/* ===== PEMBAYARAN ===== */}
       {tab === "payments" && canPay && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search payments" value={pq} onChange={(v) => (setPq(v), setPpage(1))} placeholder="Search order, customer, reference…" />
-              <p className="text-sm text-[#5d4a52] sm:ml-auto">
-                Received in {monthLabel}: <b className="font-black text-[#1f1218]">{idr(receivedMonth)}</b>
+              <p className="text-sm text-[color:var(--muted)] sm:ml-auto">
+                Received in {monthLabel}: <b className="font-black text-[color:var(--ink)]">{idr(receivedMonth)}</b>
               </p>
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Payments">
                 {pPageRows.map(({ p, order }) => (
                   <MobileItem key={p.id}>
                     <MobileHead
                       title={
-                        <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline decoration-[#ff9d66] decoration-2 underline-offset-4 hover:text-[#e8641f]">
+                        <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline decoration-[color:var(--accent)] decoration-2 underline-offset-4 hover:text-[color:var(--accent-strong)]">
                           {order.number}
                         </button>
                       }
@@ -598,7 +613,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                         <Chip tone="soft">{methodLabel(p.method)}</Chip>
                       </MobileField>
                       <MobileField label="Reference" wide>
-                        <span className="text-[#5d4a52]">{p.ref || "—"}</span>
+                        <span className="text-[color:var(--muted)]">{p.ref || "—"}</span>
                       </MobileField>
                     </MobileFields>
                   </MobileItem>
@@ -606,7 +621,7 @@ export default function SalesView({ data }: { data: SalesData }) {
               </MobileList>
               <table className="hidden w-full min-w-[780px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Date</th>
                     <th className="px-3 py-3">Order</th>
                     <th className="px-3 py-3">Customer</th>
@@ -617,10 +632,10 @@ export default function SalesView({ data }: { data: SalesData }) {
                 </thead>
                 <tbody>
                   {pPageRows.map(({ p, order }) => (
-                    <tr key={p.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={p.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">{fmtDate(p.date)}</td>
                       <td className="px-3 py-3">
-                        <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline decoration-[#ff9d66] decoration-2 underline-offset-4 hover:text-[#e8641f]">
+                        <button type="button" onClick={() => setDetailId(order.id)} className="font-bold underline decoration-[color:var(--accent)] decoration-2 underline-offset-4 hover:text-[color:var(--accent-strong)]">
                           {order.number}
                         </button>
                       </td>
@@ -628,7 +643,7 @@ export default function SalesView({ data }: { data: SalesData }) {
                       <td className="px-3 py-3">
                         <Chip tone="soft">{methodLabel(p.method)}</Chip>
                       </td>
-                      <td className="px-3 py-3 text-[#5d4a52]">{p.ref || "—"}</td>
+                      <td className="px-3 py-3 text-[color:var(--muted)]">{p.ref || "—"}</td>
                       <td className="py-3 pl-3 pr-5 text-right font-bold tabular-nums">{idr(p.amount)}</td>
                     </tr>
                   ))}
@@ -642,8 +657,9 @@ export default function SalesView({ data }: { data: SalesData }) {
       )}
 
       {/* modal */}
+      {addCustomer && <PartyModal kind="customer" busy={busy} onClose={() => setAddCustomer(false)} onSubmit={createCustomer} />}
       {newSale && (
-        <NewSaleModal
+      <NewSaleModal
           customers={data.customers}
           products={data.products}
           today={data.today}
@@ -685,11 +701,11 @@ export default function SalesView({ data }: { data: SalesData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

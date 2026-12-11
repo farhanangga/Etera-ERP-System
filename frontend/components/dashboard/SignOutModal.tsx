@@ -27,8 +27,8 @@ export default function SignOutModal({
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#c8362b]/10 text-[#9f2a20]">
             <Icon name="logout" className="h-5 w-5" />
           </span>
-          <p className="text-sm leading-relaxed text-[#5d4a52]">
-            You’re signed in as <b className="text-[#1f1218]">{name}</b>. You’ll need to sign in again to get back to your workspace.
+          <p className="text-sm leading-relaxed text-[color:var(--muted)]">
+            You’re signed in as <b className="text-[color:var(--ink)]">{name}</b>. You’ll need to sign in again to get back to your workspace.
           </p>
         </div>
 

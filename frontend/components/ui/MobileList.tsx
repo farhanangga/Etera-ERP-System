@@ -18,7 +18,7 @@ const hideFrom = { sm: "sm:hidden", lg: "lg:hidden" } as const;
 
 export function MobileList({ children, label, from = "lg" }: { children: ReactNode; label?: string; from?: keyof typeof hideFrom }) {
   return (
-    <ul aria-label={label} className={`divide-y divide-[#1f1218]/10 ${hideFrom[from]}`}>
+    <ul aria-label={label} className={`divide-y divide-[color:var(--ink)]/10 ${hideFrom[from]}`}>
       {children}
     </ul>
   );
@@ -26,7 +26,7 @@ export function MobileList({ children, label, from = "lg" }: { children: ReactNo
 
 export function MobileItem({ children, onClick, className = "" }: { children: ReactNode; onClick?: () => void; className?: string }) {
   return (
-    <li className={`px-4 py-4 transition-colors duration-200 sm:px-5 ${onClick ? "cursor-pointer active:bg-[#ff9d66]/10" : ""} ${className}`} onClick={onClick}>
+    <li className={`px-4 py-4 transition-colors duration-200 sm:px-5 ${onClick ? "cursor-pointer active:bg-[color:var(--accent)]/10" : ""} ${className}`} onClick={onClick}>
       {children}
     </li>
   );
@@ -38,7 +38,7 @@ export function MobileHead({ title, subtitle, aside }: { title: ReactNode; subti
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <b className="block break-words font-bold leading-snug">{title}</b>
-        {subtitle && <span className="mt-0.5 block break-words text-xs text-[#5d4a52]">{subtitle}</span>}
+        {subtitle && <span className="mt-0.5 block break-words text-xs text-[color:var(--muted)]">{subtitle}</span>}
       </div>
       {aside && <div className="shrink-0 text-right">{aside}</div>}
     </div>
@@ -58,7 +58,7 @@ export function MobileFields({ children }: { children: ReactNode }) {
 export function MobileField({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={`min-w-0 ${wide ? "col-span-2" : ""}`}>
-      <dt className="text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">{label}</dt>
+      <dt className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">{label}</dt>
       <dd className="mt-0.5 break-words">{children}</dd>
     </div>
   );

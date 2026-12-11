@@ -19,7 +19,7 @@ type Tab = "employees" | "attendance" | "leave" | "payroll";
 type EmpFilter = "all" | "active" | "on_leave" | "inactive";
 
 function Avatar({ name }: { name: string }) {
-  return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ff9d66]/30 text-xs font-black">{initials(name)}</span>;
+  return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-xs font-black">{initials(name)}</span>;
 }
 
 export default function HrView({ data }: { data: HrData }) {
@@ -184,12 +184,12 @@ export default function HrView({ data }: { data: HrData }) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Reveal variant="scale">
-          <div className="rounded-[28px] border border-[#1f1218]/10 bg-white p-8 text-center shadow-sm">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#ff9d66]/25">
+          <div className="rounded-[28px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-8 text-center shadow-sm">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[color:var(--accent)]/25">
               <Icon name="shield" className="h-7 w-7" />
             </span>
             <h1 className="mt-5 text-2xl font-black tracking-tight">No access to HR</h1>
-            <p className="mt-2 text-[#5d4a52]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
+            <p className="mt-2 text-[color:var(--muted)]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
             <Link href="/dashboard/main" className={`${btnPrimary} mt-6`}>
               Back to dashboard
             </Link>
@@ -202,10 +202,10 @@ export default function HrView({ data }: { data: HrData }) {
   const empChips: [EmpFilter, string][] = [["all", "All"], ["active", "Active"], ["on_leave", "On leave"], ["inactive", "Inactive"]];
   const leaveChips: ["all" | LeaveStatus, string][] = [["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]];
   const editing = empModal?.id ? empOf(empModal.id) : undefined;
-  const th = "text-xs font-bold uppercase tracking-wider text-[#5d4a52]";
+  const th = "text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]";
   const chipBtn = (on: boolean) =>
-    `flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${on ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"}`;
-  const chipCount = (on: boolean) => `rounded-full px-1.5 text-[11px] ${on ? "bg-white/20" : "bg-white"}`;
+    `flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${on ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"}`;
+  const chipCount = (on: boolean) => `rounded-full px-1.5 text-[11px] ${on ? "bg-white/20" : "bg-[color:var(--surface)]"}`;
 
   return (
     <div className="mx-auto grid max-w-[1320px] gap-5">
@@ -214,8 +214,8 @@ export default function HrView({ data }: { data: HrData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">HR</h1>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 max-w-xl text-[#5d4a52]">Keep your team’s details, attendance, leave, and pay in one place.</p>
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Keep your team’s details, attendance, leave, and pay in one place.</p>
           </div>
           <div className="flex flex-wrap gap-3">
             {canManage && (
@@ -246,7 +246,7 @@ export default function HrView({ data }: { data: HrData }) {
 
       {/* tab */}
       <Reveal delay={150}>
-        <div role="tablist" aria-label="HR sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[#1f1218]/[0.06] p-1">
+        <div role="tablist" aria-label="HR sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[color:var(--ink)]/[0.06] p-1">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -254,7 +254,7 @@ export default function HrView({ data }: { data: HrData }) {
               role="tab"
               aria-selected={active === t.id}
               onClick={() => (setTab(t.id), setConfirmPay(false))}
-              className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${active === t.id ? "bg-[#1f1218] text-white" : "text-[#5d4a52] hover:text-[#1f1218]"}`}
+              className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${active === t.id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"}`}
             >
               {t.label}
             </button>
@@ -265,7 +265,7 @@ export default function HrView({ data }: { data: HrData }) {
       {/* ===== KARYAWAN ===== */}
       {active === "employees" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <SearchBox label="Search employees" value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Search name or job title…" />
               <Select label="Department" value={deptF} onChange={(v) => (setDeptF(v), setPage(1))}>
@@ -277,7 +277,7 @@ export default function HrView({ data }: { data: HrData }) {
                 ))}
               </Select>
             </div>
-            <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
               {empChips.map(([id, label]) => (
                 <button key={id} type="button" aria-pressed={statusF === id} onClick={() => (setStatusF(id), setPage(1))} className={chipBtn(statusF === id)}>
                   {label}
@@ -285,7 +285,7 @@ export default function HrView({ data }: { data: HrData }) {
                 </button>
               ))}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Employees">
                 {empPage.map((e) => {
                   const st = statusOf(e);
@@ -295,7 +295,7 @@ export default function HrView({ data }: { data: HrData }) {
                         <Avatar name={e.name} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{e.name}</b>
-                          <span className="block truncate text-xs text-[#5d4a52]">
+                          <span className="block truncate text-xs text-[color:var(--muted)]">
                             {e.position} · {e.department}
                           </span>
                         </span>
@@ -304,7 +304,7 @@ export default function HrView({ data }: { data: HrData }) {
                       <MobileFields>
                         <MobileField label="Joined">
                           {fmtDate(e.joined)}
-                          <span className="block text-xs text-[#5d4a52]">{tenure(e.joined, data.today)}</span>
+                          <span className="block text-xs text-[color:var(--muted)]">{tenure(e.joined, data.today)}</span>
                         </MobileField>
                         {canPayroll && (
                           <MobileField label="Base salary">
@@ -313,12 +313,12 @@ export default function HrView({ data }: { data: HrData }) {
                         )}
                         <MobileField label="Contact" wide>
                           {e.phone || "—"}
-                          <span className="block break-all text-xs text-[#5d4a52]">{e.email}</span>
+                          <span className="block break-all text-xs text-[color:var(--muted)]">{e.email}</span>
                         </MobileField>
                       </MobileFields>
                       {canManage && (
                         <MobileActions>
-                          <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                          <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                             Edit
                           </button>
                         </MobileActions>
@@ -345,13 +345,13 @@ export default function HrView({ data }: { data: HrData }) {
                   {empPage.map((e) => {
                     const st = statusOf(e);
                     return (
-                      <tr key={e.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                      <tr key={e.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
                             <Avatar name={e.name} />
                             <span className="leading-tight">
                               <b className="block">{e.name}</b>
-                              <span className="text-xs text-[#5d4a52]">{e.position}</span>
+                              <span className="text-xs text-[color:var(--muted)]">{e.position}</span>
                             </span>
                           </span>
                         </td>
@@ -361,17 +361,17 @@ export default function HrView({ data }: { data: HrData }) {
                         </td>
                         <td className="px-3 py-3">
                           <span className="block">{fmtDate(e.joined)}</span>
-                          <span className="text-xs text-[#5d4a52]">{tenure(e.joined, data.today)}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{tenure(e.joined, data.today)}</span>
                         </td>
                         <td className="px-3 py-3">
                           <span className="block">{e.phone || "—"}</span>
-                          <span className="text-xs text-[#5d4a52]">{e.email}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{e.email}</span>
                         </td>
                         {canPayroll && <td className="px-3 py-3 text-right font-bold tabular-nums">{e.baseSalary > 0 ? idr(e.baseSalary) : "—"}</td>}
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex justify-end">
                             {canManage && (
-                              <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                              <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                                 Edit
                               </button>
                             )}
@@ -392,21 +392,21 @@ export default function HrView({ data }: { data: HrData }) {
       {/* ===== ABSENSI ===== */}
       {active === "attendance" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <div className="flex items-center gap-2">
-                <button type="button" aria-label="Previous day" onClick={() => setAttDate(addDays(attDate, -1))} className="grid h-10 w-10 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30">
+                <button type="button" aria-label="Previous day" onClick={() => setAttDate(addDays(attDate, -1))} className="grid h-10 w-10 place-items-center rounded-full border border-[color:var(--ink)]/15 transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                   <Icon name="arrow" className="h-4 w-4 rotate-180" />
                 </button>
                 <label className="sr-only" htmlFor="att-date">
                   Date
                 </label>
-                <input id="att-date" type="date" value={attDate} max={data.today} onChange={(e) => e.target.value && setAttDate(e.target.value)} className="h-10 rounded-full border border-[#1f1218]/10 bg-white px-4 text-sm font-semibold outline-none transition focus:border-[#ff9d66] focus:ring-4 focus:ring-[#ff9d66]/25" />
-                <button type="button" aria-label="Next day" disabled={attDate >= data.today} onClick={() => setAttDate(addDays(attDate, 1))} className="grid h-10 w-10 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30 disabled:pointer-events-none disabled:opacity-40">
+                <input id="att-date" type="date" value={attDate} max={data.today} onChange={(e) => e.target.value && setAttDate(e.target.value)} className="h-10 rounded-full border border-[color:var(--ink)]/10 bg-[color:var(--surface)] px-4 text-sm font-semibold outline-none transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent)]/25" />
+                <button type="button" aria-label="Next day" disabled={attDate >= data.today} onClick={() => setAttDate(addDays(attDate, 1))} className="grid h-10 w-10 place-items-center rounded-full border border-[color:var(--ink)]/15 transition-colors duration-200 hover:bg-[color:var(--accent)]/30 disabled:pointer-events-none disabled:opacity-40">
                   <Icon name="arrow" className="h-4 w-4" />
                 </button>
               </div>
-              <p className="text-sm font-semibold text-[#5d4a52]">{fmtDay(attDate)}</p>
+              <p className="text-sm font-semibold text-[color:var(--muted)]">{fmtDay(attDate)}</p>
               {!weekend && (
                 <p className="flex flex-wrap gap-2 sm:ml-auto">
                   <Chip tone="brown">{attSummary.present} present</Chip>
@@ -417,11 +417,11 @@ export default function HrView({ data }: { data: HrData }) {
               )}
             </div>
             {weekend ? (
-              <div className="border-t border-[#1f1218]/10">
+              <div className="border-t border-[color:var(--ink)]/10">
                 <Empty title="Weekend" text="Attendance is only recorded on working days (Monday to Friday)." />
               </div>
             ) : (
-              <div className="overflow-x-auto border-t border-[#1f1218]/10">
+              <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
                 <MobileList label="Attendance">
                   {attRows.map(({ e, rec, state, lv }) => (
                     <MobileItem key={e.id}>
@@ -429,24 +429,24 @@ export default function HrView({ data }: { data: HrData }) {
                         <Avatar name={e.name} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{e.name}</b>
-                          <span className="block truncate text-xs text-[#5d4a52]">{e.department}</span>
+                          <span className="block truncate text-xs text-[color:var(--muted)]">{e.department}</span>
                         </span>
                         <span className="shrink-0 text-right text-sm tabular-nums">
-                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">Hours</span>
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Hours</span>
                           {hours(rec?.in, rec?.out)}
                         </span>
                       </div>
                       <MobileChips>
-                        {state === "none" ? <span className="text-xs text-[#5d4a52]">No record</span> : <Chip tone={attMeta[state].tone}>{attMeta[state].label}</Chip>}
-                        {state === "late" && <span className="text-xs text-[#5d4a52]">+{lateBy(rec?.in)} min</span>}
-                        {lv && <span className="text-xs text-[#5d4a52]">{leaveTypeLabel[lv.type]} leave</span>}
+                        {state === "none" ? <span className="text-xs text-[color:var(--muted)]">No record</span> : <Chip tone={attMeta[state].tone}>{attMeta[state].label}</Chip>}
+                        {state === "late" && <span className="text-xs text-[color:var(--muted)]">+{lateBy(rec?.in)} min</span>}
+                        {lv && <span className="text-xs text-[color:var(--muted)]">{leaveTypeLabel[lv.type]} leave</span>}
                       </MobileChips>
                       <MobileFields>
                         <MobileField label="Clock in">
                           <span className="tabular-nums">{rec?.in ?? "—"}</span>
                         </MobileField>
                         <MobileField label="Clock out">
-                          <span className="tabular-nums">{rec?.out ?? (rec?.in && attDate === data.today ? <span className="text-xs text-[#5d4a52]">Still working</span> : "—")}</span>
+                          <span className="tabular-nums">{rec?.out ?? (rec?.in && attDate === data.today ? <span className="text-xs text-[color:var(--muted)]">Still working</span> : "—")}</span>
                         </MobileField>
                       </MobileFields>
                     </MobileItem>
@@ -464,23 +464,23 @@ export default function HrView({ data }: { data: HrData }) {
                   </thead>
                   <tbody>
                     {attRows.map(({ e, rec, state, lv }) => (
-                      <tr key={e.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                      <tr key={e.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
                             <Avatar name={e.name} />
                             <span className="leading-tight">
                               <b className="block">{e.name}</b>
-                              <span className="text-xs text-[#5d4a52]">{e.department}</span>
+                              <span className="text-xs text-[color:var(--muted)]">{e.department}</span>
                             </span>
                           </span>
                         </td>
                         <td className="px-3 py-3">
-                          {state === "none" ? <span className="text-[#5d4a52]">No record</span> : <Chip tone={attMeta[state].tone}>{attMeta[state].label}</Chip>}
-                          {state === "late" && <span className="ml-2 text-xs text-[#5d4a52]">+{lateBy(rec?.in)} min</span>}
-                          {lv && <span className="ml-2 text-xs text-[#5d4a52]">{leaveTypeLabel[lv.type]} leave</span>}
+                          {state === "none" ? <span className="text-[color:var(--muted)]">No record</span> : <Chip tone={attMeta[state].tone}>{attMeta[state].label}</Chip>}
+                          {state === "late" && <span className="ml-2 text-xs text-[color:var(--muted)]">+{lateBy(rec?.in)} min</span>}
+                          {lv && <span className="ml-2 text-xs text-[color:var(--muted)]">{leaveTypeLabel[lv.type]} leave</span>}
                         </td>
                         <td className="px-3 py-3 tabular-nums">{rec?.in ?? "—"}</td>
-                        <td className="px-3 py-3 tabular-nums">{rec?.out ?? (rec?.in && attDate === data.today ? <span className="text-xs text-[#5d4a52]">Still working</span> : "—")}</td>
+                        <td className="px-3 py-3 tabular-nums">{rec?.out ?? (rec?.in && attDate === data.today ? <span className="text-xs text-[color:var(--muted)]">Still working</span> : "—")}</td>
                         <td className="py-3 pl-3 pr-5 text-right tabular-nums">{hours(rec?.in, rec?.out)}</td>
                       </tr>
                     ))}
@@ -495,7 +495,7 @@ export default function HrView({ data }: { data: HrData }) {
       {/* ===== CUTI ===== */}
       {active === "leave" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap gap-2 px-4 py-4 sm:px-5">
               {leaveChips.map(([id, label]) => (
                 <button key={id} type="button" aria-pressed={leaveF === id} onClick={() => (setLeaveF(id), setLpage(1))} className={chipBtn(leaveF === id)}>
@@ -504,7 +504,7 @@ export default function HrView({ data }: { data: HrData }) {
                 </button>
               ))}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Leave requests">
                 {leavePage.map((l) => {
                   const e = empOf(l.employeeId);
@@ -517,24 +517,24 @@ export default function HrView({ data }: { data: HrData }) {
                         <Avatar name={e?.name ?? "?"} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{e?.name ?? "Unknown"}</b>
-                          <span className="block text-xs text-[#5d4a52]">Requested {fmtDate(l.requestedOn)}</span>
+                          <span className="block text-xs text-[color:var(--muted)]">Requested {fmtDate(l.requestedOn)}</span>
                         </span>
                       </div>
                       <MobileChips>
                         <Chip tone="soft">{leaveTypeLabel[l.type]}</Chip>
                         <Chip tone={leaveMeta[l.status].tone}>{leaveMeta[l.status].label}</Chip>
                         {over && <Chip tone="red">Over quota</Chip>}
-                        {l.decidedBy && <span className="text-xs text-[#5d4a52]">by {l.decidedBy}</span>}
+                        {l.decidedBy && <span className="text-xs text-[color:var(--muted)]">by {l.decidedBy}</span>}
                       </MobileChips>
                       <MobileFields>
                         <MobileField label="Dates" wide>
                           {l.from === l.to ? fmtDate(l.from) : `${fmtDate(l.from)} – ${fmtDate(l.to)}`}
-                          <span className="block text-xs text-[#5d4a52]">
+                          <span className="block text-xs text-[color:var(--muted)]">
                             {days} working day{days === 1 ? "" : "s"}
                           </span>
                         </MobileField>
                         <MobileField label="Reason" wide>
-                          <span className="text-[#5d4a52]">{l.reason || "—"}</span>
+                          <span className="text-[color:var(--muted)]">{l.reason || "—"}</span>
                         </MobileField>
                       </MobileFields>
                       {canManage && l.status === "pending" && (
@@ -542,7 +542,7 @@ export default function HrView({ data }: { data: HrData }) {
                           <button type="button" onClick={() => decide(l.id, "rejected")} className="rounded-full px-3.5 py-1.5 text-xs font-bold text-[#9f2a20] transition-colors duration-200 hover:bg-[#c8362b]/10">
                             Reject
                           </button>
-                          <button type="button" onClick={() => decide(l.id, "approved")} className="rounded-full bg-[#1f1218] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218]">
+                          <button type="button" onClick={() => decide(l.id, "approved")} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
                             Approve
                           </button>
                         </MobileActions>
@@ -571,13 +571,13 @@ export default function HrView({ data }: { data: HrData }) {
                     const left = e ? data.annualQuota - annualUsed(e.id, leaves, year) : 0;
                     const over = l.status === "pending" && l.type === "annual" && days > left;
                     return (
-                      <tr key={l.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                      <tr key={l.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
                             <Avatar name={e?.name ?? "?"} />
                             <span className="leading-tight">
                               <b className="block">{e?.name ?? "Unknown"}</b>
-                              <span className="text-xs text-[#5d4a52]">Requested {fmtDate(l.requestedOn)}</span>
+                              <span className="text-xs text-[color:var(--muted)]">Requested {fmtDate(l.requestedOn)}</span>
                             </span>
                           </span>
                         </td>
@@ -586,17 +586,17 @@ export default function HrView({ data }: { data: HrData }) {
                         </td>
                         <td className="px-3 py-3">
                           <span className="block whitespace-nowrap">{l.from === l.to ? fmtDate(l.from) : `${fmtDate(l.from)} – ${fmtDate(l.to)}`}</span>
-                          <span className="text-xs text-[#5d4a52]">
+                          <span className="text-xs text-[color:var(--muted)]">
                             {days} working day{days === 1 ? "" : "s"}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-[#5d4a52]">{l.reason || "—"}</td>
+                        <td className="px-3 py-3 text-[color:var(--muted)]">{l.reason || "—"}</td>
                         <td className="px-3 py-3">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <Chip tone={leaveMeta[l.status].tone}>{leaveMeta[l.status].label}</Chip>
                             {over && <Chip tone="red">Over quota</Chip>}
                           </span>
-                          {l.decidedBy && <span className="mt-1 block text-xs text-[#5d4a52]">by {l.decidedBy}</span>}
+                          {l.decidedBy && <span className="mt-1 block text-xs text-[color:var(--muted)]">by {l.decidedBy}</span>}
                         </td>
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex justify-end gap-2">
@@ -605,7 +605,7 @@ export default function HrView({ data }: { data: HrData }) {
                                 <button type="button" onClick={() => decide(l.id, "rejected")} className="rounded-full px-3.5 py-1.5 text-xs font-bold text-[#9f2a20] transition-colors duration-200 hover:bg-[#c8362b]/10">
                                   Reject
                                 </button>
-                                <button type="button" onClick={() => decide(l.id, "approved")} className="rounded-full bg-[#1f1218] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218]">
+                                <button type="button" onClick={() => decide(l.id, "approved")} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
                                   Approve
                                 </button>
                               </>
@@ -627,7 +627,7 @@ export default function HrView({ data }: { data: HrData }) {
       {/* ===== GAJI ===== */}
       {active === "payroll" && canPayroll && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-lg font-black">{data.period.label}</h2>
@@ -637,10 +637,10 @@ export default function HrView({ data }: { data: HrData }) {
                 (confirmPay ? (
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     Mark {idr(netTotal)} as paid?
-                    <button type="button" onClick={markPaid} className="rounded-full bg-[#1f1218] px-4 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[#ff9d66] hover:text-[#1f1218]">
+                    <button type="button" onClick={markPaid} className="rounded-full bg-[color:var(--brand)] px-4 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
                       Yes, mark as paid
                     </button>
-                    <button type="button" onClick={() => setConfirmPay(false)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#1f1218]/[0.08]">
+                    <button type="button" onClick={() => setConfirmPay(false)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
                       Not yet
                     </button>
                   </span>
@@ -651,7 +651,7 @@ export default function HrView({ data }: { data: HrData }) {
                   </button>
                 ))}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Payroll">
                 {payroll.map((r) => (
                   <MobileItem key={r.employee.id}>
@@ -659,10 +659,10 @@ export default function HrView({ data }: { data: HrData }) {
                       <Avatar name={r.employee.name} />
                       <span className="min-w-0 flex-1 leading-tight">
                         <b className="block truncate">{r.employee.name}</b>
-                        <span className="block truncate text-xs text-[#5d4a52]">{r.employee.position}</span>
+                        <span className="block truncate text-xs text-[color:var(--muted)]">{r.employee.position}</span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">Net pay</span>
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Net pay</span>
                         <b className="font-black tabular-nums">{idr(r.net)}</b>
                       </span>
                     </div>
@@ -675,7 +675,7 @@ export default function HrView({ data }: { data: HrData }) {
                       </MobileField>
                       <MobileField label="Deductions" wide>
                         <span className="tabular-nums">− {idr(r.social + r.unpaid)}</span>
-                        <span className="block text-xs text-[#5d4a52]">
+                        <span className="block text-xs text-[color:var(--muted)]">
                           Social security {idr(r.social)}
                           {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
                         </span>
@@ -683,7 +683,7 @@ export default function HrView({ data }: { data: HrData }) {
                     </MobileFields>
                   </MobileItem>
                 ))}
-                <MobileItem className="bg-[#1f1218]/[0.04]">
+                <MobileItem className="bg-[color:var(--ink)]/[0.04]">
                   <MobileHead title={`Total · ${payroll.length} employees`} aside={<b className="font-black tabular-nums">{idr(netTotal)}</b>} />
                   <MobileFields>
                     <MobileField label="Base salary">
@@ -710,13 +710,13 @@ export default function HrView({ data }: { data: HrData }) {
                 </thead>
                 <tbody>
                   {payroll.map((r) => (
-                    <tr key={r.employee.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={r.employee.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">
                         <span className="flex items-center gap-3">
                           <Avatar name={r.employee.name} />
                           <span className="leading-tight">
                             <b className="block">{r.employee.name}</b>
-                            <span className="text-xs text-[#5d4a52]">{r.employee.position}</span>
+                            <span className="text-xs text-[color:var(--muted)]">{r.employee.position}</span>
                           </span>
                         </span>
                       </td>
@@ -724,7 +724,7 @@ export default function HrView({ data }: { data: HrData }) {
                       <td className="px-3 py-3 text-right tabular-nums">{idr(r.employee.allowance)}</td>
                       <td className="px-3 py-3 text-right tabular-nums">
                         <span className="block">− {idr(r.social + r.unpaid)}</span>
-                        <span className="text-xs text-[#5d4a52]">
+                        <span className="text-xs text-[color:var(--muted)]">
                           Social security {idr(r.social)}
                           {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
                         </span>
@@ -734,7 +734,7 @@ export default function HrView({ data }: { data: HrData }) {
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t border-[#1f1218]/20 bg-[#1f1218]/[0.04] font-black">
+                  <tr className="border-t border-[color:var(--ink)]/20 bg-[color:var(--ink)]/[0.04] font-black">
                     <td className="py-3 pl-5 pr-3">Total · {payroll.length} employees</td>
                     <td className="px-3 py-3 text-right tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.baseSalary, 0))}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.allowance, 0))}</td>
@@ -744,7 +744,7 @@ export default function HrView({ data }: { data: HrData }) {
                 </tfoot>
               </table>
             </div>
-            <p className="border-t border-[#1f1218]/10 px-5 py-3 text-xs font-semibold text-[#5d4a52]">
+            <p className="border-t border-[color:var(--ink)]/10 px-5 py-3 text-xs font-semibold text-[color:var(--muted)]">
               Social security uses a flat {Math.round(data.socialRate * 100)}% of base salary and unpaid leave is deducted per working day. Income tax (PPh 21) isn’t calculated yet.
             </p>
           </section>
@@ -761,11 +761,11 @@ export default function HrView({ data }: { data: HrData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

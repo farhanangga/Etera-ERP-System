@@ -31,7 +31,7 @@ function Select({ label, value, onChange, children }: { label: string; value: st
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 cursor-pointer appearance-none rounded-full border border-[#1f1218]/10 bg-white pl-4 pr-9 text-sm font-semibold outline-none transition hover:border-[#1f1218]/30 focus:border-[#ff9d66] focus:ring-4 focus:ring-[#ff9d66]/25"
+        className="h-10 cursor-pointer appearance-none rounded-full border border-[color:var(--ink)]/10 bg-[color:var(--surface)] pl-4 pr-9 text-sm font-semibold outline-none transition hover:border-[color:var(--ink)]/30 focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent)]/25"
       >
         {children}
       </select>
@@ -42,13 +42,13 @@ function Select({ label, value, onChange, children }: { label: string; value: st
 
 function Kpi({ icon, label, value, note }: { icon: IconName; label: string; value: string; note: string }) {
   return (
-    <div className="group h-full rounded-[24px] border border-[#1f1218]/10 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#ff9d66] hover:shadow-[0_18px_40px_-22px_rgba(255,157,102,.9)]">
-      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff9d66]/25 transition-colors duration-300 group-hover:bg-[#ff9d66]">
+    <div className="group h-full rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[color:var(--accent)] hover:shadow-[0_18px_40px_-22px_rgba(255,157,102,.9)]">
+      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[color:var(--accent)]/25 transition-colors duration-300 group-hover:bg-[color:var(--accent)]">
         <Icon name={icon} className="h-5 w-5" />
       </span>
-      <p className="mt-4 text-sm font-semibold text-[#5d4a52]">{label}</p>
+      <p className="mt-4 text-sm font-semibold text-[color:var(--muted)]">{label}</p>
       <p className="mt-1 text-2xl font-black tracking-tight">{value}</p>
-      <p className="mt-1 text-xs font-semibold text-[#5d4a52]">{note}</p>
+      <p className="mt-1 text-xs font-semibold text-[color:var(--muted)]">{note}</p>
     </div>
   );
 }
@@ -155,12 +155,12 @@ export default function InventoryView({ data }: { data: InventoryData }) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Reveal variant="scale">
-          <div className="rounded-[28px] border border-[#1f1218]/10 bg-white p-8 text-center shadow-sm">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#ff9d66]/25">
+          <div className="rounded-[28px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-8 text-center shadow-sm">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[color:var(--accent)]/25">
               <Icon name="shield" className="h-7 w-7" />
             </span>
             <h1 className="mt-5 text-2xl font-black tracking-tight">No access to Inventory</h1>
-            <p className="mt-2 text-[#5d4a52]">
+            <p className="mt-2 text-[color:var(--muted)]">
               The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.
             </p>
             <Link href="/dashboard" className={`${btnPrimary} mt-6`}>
@@ -187,8 +187,8 @@ export default function InventoryView({ data }: { data: InventoryData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Inventory</h1>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 max-w-xl text-[#5d4a52]">Track products, stock levels, and every movement across your warehouses.</p>
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Track products, stock levels, and every movement across your warehouses.</p>
           </div>
           <div className="flex flex-wrap gap-3">
             {canAdjust && (
@@ -228,7 +228,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
 
       {/* tab */}
       <Reveal delay={150}>
-        <div role="tablist" aria-label="Inventory sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[#1f1218]/[0.06] p-1">
+        <div role="tablist" aria-label="Inventory sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[color:var(--ink)]/[0.06] p-1">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -237,7 +237,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${
-                tab === t.id ? "bg-[#1f1218] text-white" : "text-[#5d4a52] hover:text-[#1f1218]"
+                tab === t.id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"
               }`}
             >
               {t.label}
@@ -249,13 +249,13 @@ export default function InventoryView({ data }: { data: InventoryData }) {
       {/* ===== PRODUK ===== */}
       {tab === "products" && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
               <label className="group relative w-full sm:w-72">
                 <span className="sr-only">Search products</span>
                 <Icon
                   name="search"
-                  className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#5d4a52] transition-colors group-focus-within:text-[#e8641f]"
+                  className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[color:var(--muted)] transition-colors group-focus-within:text-[color:var(--accent-strong)]"
                 />
                 <input
                   type="search"
@@ -265,7 +265,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                     setPage(1);
                   }}
                   placeholder="Search name or SKU…"
-                  className="h-10 w-full rounded-full border border-[#1f1218]/10 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-[#5d4a52]/60 focus:border-[#ff9d66] focus:ring-4 focus:ring-[#ff9d66]/25"
+                  className="h-10 w-full rounded-full border border-[color:var(--ink)]/10 bg-[color:var(--surface)] pl-11 pr-4 text-sm outline-none transition placeholder:text-[color:var(--muted)]/60 focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent)]/25"
                 />
               </label>
               <Select label="Category" value={cat} onChange={(v) => (setCat(v), setPage(1))}>
@@ -294,7 +294,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
             </div>
 
             {/* filter status */}
-            <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
               {(
                 [
                   ["all", "All"],
@@ -309,16 +309,16 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                   aria-pressed={status === id}
                   onClick={() => (setStatus(id), setPage(1))}
                   className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                    status === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"
+                    status === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"
                   }`}
                 >
                   {label}
-                  <span className={`rounded-full px-1.5 text-[11px] ${status === id ? "bg-white/20" : "bg-white"}`}>{counts[id]}</span>
+                  <span className={`rounded-full px-1.5 text-[11px] ${status === id ? "bg-white/20" : "bg-[color:var(--surface)]"}`}>{counts[id]}</span>
                 </button>
               ))}
             </div>
 
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Products">
                 {pageRows.map((p) => {
                   const qty = qtyOf(p);
@@ -330,11 +330,11 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                       <MobileHead title={p.name} subtitle={`${p.sku} · ${p.category}`} aside={<Chip tone={meta.tone}>{meta.label}</Chip>} />
                       <div className="mt-3">
                         <p className="text-sm">
-                          <b className="font-black">{qty.toLocaleString("id-ID")}</b> <span className="text-xs text-[#5d4a52]">{p.unit}</span>
+                          <b className="font-black">{qty.toLocaleString("id-ID")}</b> <span className="text-xs text-[color:var(--muted)]">{p.unit}</span>
                         </p>
-                        <div className="mt-1.5 h-1.5 w-full max-w-xs rounded-full bg-[#1f1218]/[0.08]">
+                        <div className="mt-1.5 h-1.5 w-full max-w-xs rounded-full bg-[color:var(--ink)]/[0.08]">
                           <div
-                            className={`h-full rounded-full transition-[width] duration-500 ${stForRow === "low" ? "bg-[#c8362b]" : "bg-[#ff9d66]"}`}
+                            className={`h-full rounded-full transition-[width] duration-500 ${stForRow === "low" ? "bg-[#c8362b]" : "bg-[color:var(--accent)]"} text-[color:var(--on-accent)]`}
                             style={{ width: `${Math.min(100, (qty / barMax) * 100)}%` }}
                           />
                         </div>
@@ -355,7 +355,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                             <button
                               type="button"
                               onClick={() => setAdjustModal({ open: true, productId: p.id })}
-                              className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                              className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                             >
                               Adjust
                             </button>
@@ -365,7 +365,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                               type="button"
                               onClick={() => setProductModal({ open: true, product: p })}
                               aria-label={`Edit ${p.name}`}
-                              className="grid h-8 w-8 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                              className="grid h-8 w-8 place-items-center rounded-full border border-[color:var(--ink)]/15 transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                             >
                               <Icon name="edit" className="h-4 w-4" />
                             </button>
@@ -378,7 +378,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
               </MobileList>
               <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Product</th>
                     <th className="px-3 py-3">Category</th>
                     <th className="px-3 py-3">Stock</th>
@@ -399,17 +399,17 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                     const meta = statusMeta[stForRow];
                     const barMax = wh === "all" ? Math.max(p.min * 2, 1) : Math.max(Math.ceil(p.min / data.warehouses.length) * 2, 1);
                     return (
-                      <tr key={p.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                      <tr key={p.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <b className="block">{p.name}</b>
-                          <span className="text-xs text-[#5d4a52]">{p.sku}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{p.sku}</span>
                         </td>
                         <td className="px-3 py-3">{p.category}</td>
                         <td className="px-3 py-3">
-                          <b className="font-black">{qty.toLocaleString("id-ID")}</b> <span className="text-xs text-[#5d4a52]">{p.unit}</span>
-                          <div className="mt-1.5 h-1.5 w-28 rounded-full bg-[#1f1218]/[0.08]">
+                          <b className="font-black">{qty.toLocaleString("id-ID")}</b> <span className="text-xs text-[color:var(--muted)]">{p.unit}</span>
+                          <div className="mt-1.5 h-1.5 w-28 rounded-full bg-[color:var(--ink)]/[0.08]">
                             <div
-                              className={`h-full rounded-full transition-[width] duration-500 ${stForRow === "low" ? "bg-[#c8362b]" : "bg-[#ff9d66]"}`}
+                              className={`h-full rounded-full transition-[width] duration-500 ${stForRow === "low" ? "bg-[#c8362b]" : "bg-[color:var(--accent)]"} text-[color:var(--on-accent)]`}
                               style={{ width: `${Math.min(100, (qty / barMax) * 100)}%` }}
                             />
                           </div>
@@ -425,7 +425,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                               <button
                                 type="button"
                                 onClick={() => setAdjustModal({ open: true, productId: p.id })}
-                                className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                                className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                               >
                                 Adjust
                               </button>
@@ -435,7 +435,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                                 type="button"
                                 onClick={() => setProductModal({ open: true, product: p })}
                                 aria-label={`Edit ${p.name}`}
-                                className="grid h-8 w-8 place-items-center rounded-full border border-[#1f1218]/15 transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                                className="grid h-8 w-8 place-items-center rounded-full border border-[color:var(--ink)]/15 transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                               >
                                 <Icon name="edit" className="h-4 w-4" />
                               </button>
@@ -451,7 +451,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
               {rows.length === 0 && (
                 <div className="px-5 py-14 text-center">
                   <p className="font-black">No products found</p>
-                  <p className="mt-1 text-sm text-[#5d4a52]">Try a different search or clear the filters.</p>
+                  <p className="mt-1 text-sm text-[color:var(--muted)]">Try a different search or clear the filters.</p>
                   <button type="button" onClick={clearFilters} className={`${btnGhost} mt-4`}>
                     Clear filters
                   </button>
@@ -467,7 +467,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
       {/* ===== PERGERAKAN STOK ===== */}
       {tab === "movements" && (
         <Reveal delay={150}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             <div className="flex flex-wrap gap-2 p-4 sm:p-5">
               {(
                 [
@@ -483,14 +483,14 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                   aria-pressed={moveFilter === id}
                   onClick={() => setMoveFilter(id)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                    moveFilter === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] hover:bg-[#ff9d66]/30"
+                    moveFilter === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] hover:bg-[color:var(--accent)]/30"
                   }`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Stock movements">
                 {shownMoves.map((m) => (
                   <MobileItem key={m.id}>
@@ -503,11 +503,11 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                     />
                     <MobileChips>
                       <Chip tone={moveMeta[m.type].tone}>{moveMeta[m.type].label}</Chip>
-                      <span className="text-xs text-[#5d4a52]">{whName(m.warehouseId)}</span>
+                      <span className="text-xs text-[color:var(--muted)]">{whName(m.warehouseId)}</span>
                     </MobileChips>
                     <MobileFields>
                       <MobileField label="Reference">
-                        <span className="text-[#5d4a52]">{m.ref || "—"}</span>
+                        <span className="text-[color:var(--muted)]">{m.ref || "—"}</span>
                       </MobileField>
                       <MobileField label="By">{m.by}</MobileField>
                     </MobileFields>
@@ -516,7 +516,7 @@ export default function InventoryView({ data }: { data: InventoryData }) {
               </MobileList>
               <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">Date</th>
                     <th className="px-3 py-3">Product</th>
                     <th className="px-3 py-3">Type</th>
@@ -528,8 +528,8 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                 </thead>
                 <tbody>
                   {shownMoves.map((m) => (
-                    <tr key={m.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
-                      <td className="whitespace-nowrap py-3 pl-5 pr-3 text-[#5d4a52]">{m.date}</td>
+                    <tr key={m.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
+                      <td className="whitespace-nowrap py-3 pl-5 pr-3 text-[color:var(--muted)]">{m.date}</td>
                       <td className="px-3 py-3 font-bold">{m.product}</td>
                       <td className="px-3 py-3">
                         <Chip tone={moveMeta[m.type].tone}>{moveMeta[m.type].label}</Chip>
@@ -538,13 +538,13 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                         {m.qty > 0 ? `+${m.qty}` : m.qty}
                       </td>
                       <td className="px-3 py-3">{whName(m.warehouseId)}</td>
-                      <td className="px-3 py-3 text-[#5d4a52]">{m.ref}</td>
+                      <td className="px-3 py-3 text-[color:var(--muted)]">{m.ref}</td>
                       <td className="py-3 pl-3 pr-5">{m.by}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {shownMoves.length === 0 && <p className="px-5 py-12 text-center text-sm text-[#5d4a52]">No movements yet.</p>}
+              {shownMoves.length === 0 && <p className="px-5 py-12 text-center text-sm text-[color:var(--muted)]">No movements yet.</p>}
             </div>
           </section>
         </Reveal>
@@ -560,34 +560,34 @@ export default function InventoryView({ data }: { data: InventoryData }) {
             const value = active.reduce((s, p) => s + p.cost * (p.stock[w.id] ?? 0), 0);
             return (
               <Reveal key={w.id} delay={100 + i * 90} className="h-full">
-                <article className="group h-full rounded-[24px] border border-[#1f1218]/10 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#ff9d66] hover:shadow-[0_18px_40px_-22px_rgba(255,157,102,.9)]">
+                <article className="group h-full rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[color:var(--accent)] hover:shadow-[0_18px_40px_-22px_rgba(255,157,102,.9)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#ff9d66]/25 transition-colors duration-300 group-hover:bg-[#ff9d66]">
+                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-[color:var(--accent)]/25 transition-colors duration-300 group-hover:bg-[color:var(--accent)]">
                         <Icon name="building" className="h-5 w-5" />
                       </span>
                       <div className="leading-tight">
                         <h3 className="font-black">{w.name}</h3>
-                        <p className="text-xs text-[#5d4a52]">{w.city}</p>
+                        <p className="text-xs text-[color:var(--muted)]">{w.city}</p>
                       </div>
                     </div>
                     {i === 0 && <Chip tone="brown">Default</Chip>}
                   </div>
                   <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <dt className="text-xs font-semibold text-[#5d4a52]">Units on hand</dt>
+                      <dt className="text-xs font-semibold text-[color:var(--muted)]">Units on hand</dt>
                       <dd className="text-xl font-black">{units.toLocaleString("id-ID")}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs font-semibold text-[#5d4a52]">Products stocked</dt>
+                      <dt className="text-xs font-semibold text-[color:var(--muted)]">Products stocked</dt>
                       <dd className="text-xl font-black">
                         {items}
-                        <span className="text-sm font-bold text-[#5d4a52]"> / {active.length}</span>
+                        <span className="text-sm font-bold text-[color:var(--muted)]"> / {active.length}</span>
                       </dd>
                     </div>
                     {canCost && (
                       <div className="col-span-2">
-                        <dt className="text-xs font-semibold text-[#5d4a52]">Stock value (at cost)</dt>
+                        <dt className="text-xs font-semibold text-[color:var(--muted)]">Stock value (at cost)</dt>
                         <dd className="text-lg font-black">{idr(value)}</dd>
                       </div>
                     )}
@@ -597,10 +597,10 @@ export default function InventoryView({ data }: { data: InventoryData }) {
                       <span>Coverage</span>
                       <span>{active.length ? Math.round((items / active.length) * 100) : 0}%</span>
                     </div>
-                    <div className="h-2 rounded-full bg-[#1f1218]/[0.08]">
-                      <div className="h-full rounded-full bg-[#ff9d66] transition-[width] duration-700" style={{ width: `${active.length ? (items / active.length) * 100 : 0}%` }} />
+                    <div className="h-2 rounded-full bg-[color:var(--ink)]/[0.08]">
+                      <div className="h-full rounded-full bg-[color:var(--accent)] transition-[width] duration-700 text-[color:var(--on-accent)]" style={{ width: `${active.length ? (items / active.length) * 100 : 0}%` }} />
                     </div>
-                    {empty > 0 && <p className="mt-2 text-xs text-[#5d4a52]">{empty} products have no stock here.</p>}
+                    {empty > 0 && <p className="mt-2 text-xs text-[color:var(--muted)]">{empty} products have no stock here.</p>}
                   </div>
                 </article>
               </Reveal>
@@ -635,11 +635,11 @@ export default function InventoryView({ data }: { data: InventoryData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

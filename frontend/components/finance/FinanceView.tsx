@@ -154,12 +154,12 @@ export default function FinanceView({ data }: { data: FinanceData }) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Reveal variant="scale">
-          <div className="rounded-[28px] border border-[#1f1218]/10 bg-white p-8 text-center shadow-sm">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#ff9d66]/25">
+          <div className="rounded-[28px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-8 text-center shadow-sm">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[color:var(--accent)]/25">
               <Icon name="shield" className="h-7 w-7" />
             </span>
             <h1 className="mt-5 text-2xl font-black tracking-tight">No access to Finance</h1>
-            <p className="mt-2 text-[#5d4a52]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
+            <p className="mt-2 text-[color:var(--muted)]">The {roleInfo[role].label} role can’t open this page. Ask an Owner or Admin if you need access.</p>
             <Link href="/dashboard/main" className={`${btnPrimary} mt-6`}>
               Back to dashboard
             </Link>
@@ -182,8 +182,8 @@ export default function FinanceView({ data }: { data: FinanceData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Finance</h1>
-            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[#ff9d66]" />
-            <p className="mt-3 max-w-xl text-[#5d4a52]">Collect what customers owe, pay supplier bills on time, and see where your cash is.</p>
+            <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Collect what customers owe, pay supplier bills on time, and see where your cash is.</p>
           </div>
           <div className="flex flex-wrap gap-3">
             {canDocs && (active === "invoice" || active === "bill") && (
@@ -214,7 +214,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
       {/* tab */}
       {tabs.length > 1 && (
         <Reveal delay={150}>
-          <div role="tablist" aria-label="Finance sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[#1f1218]/[0.06] p-1">
+          <div role="tablist" aria-label="Finance sections" className="inline-flex flex-wrap gap-1 rounded-full bg-[color:var(--ink)]/[0.06] p-1">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -222,7 +222,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                 role="tab"
                 aria-selected={active === t.id}
                 onClick={() => (setTab(t.id), setStatusF("all"), setQ(""), setPage(1))}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${active === t.id ? "bg-[#1f1218] text-white" : "text-[#5d4a52] hover:text-[#1f1218]"}`}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${active === t.id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"}`}
               >
                 {t.label}
               </button>
@@ -234,14 +234,14 @@ export default function FinanceView({ data }: { data: FinanceData }) {
       {/* ===== INVOICE / BILL ===== */}
       {(active === "invoice" || active === "bill") && canDocs && (
         <Reveal delay={200}>
-          <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+          <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
             {/* umur piutang / utang */}
-            <div className="grid gap-px overflow-hidden rounded-t-[24px] border-b border-[#1f1218]/10 bg-[#1f1218]/10 sm:grid-cols-4">
+            <div className="grid gap-px overflow-hidden rounded-t-[24px] border-b border-[color:var(--ink)]/10 bg-[color:var(--ink)]/10 sm:grid-cols-4">
               {aging.map((a, i) => (
-                <div key={a.label} className="bg-white px-5 py-4">
-                  <p className="text-xs font-semibold text-[#5d4a52]">{a.label}</p>
+                <div key={a.label} className="bg-[color:var(--surface)] px-5 py-4">
+                  <p className="text-xs font-semibold text-[color:var(--muted)]">{a.label}</p>
                   <p className={`mt-1 text-lg font-black tabular-nums ${i >= 2 && a.value > 0 ? "text-[#9f2a20]" : ""}`}>{idr(a.value)}</p>
-                  <p className="text-xs text-[#5d4a52]">
+                  <p className="text-xs text-[color:var(--muted)]">
                     {a.count} {isInvoice ? "invoice" : "bill"}
                     {a.count === 1 ? "" : "s"}
                   </p>
@@ -253,7 +253,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
               <SearchBox label={isInvoice ? "Search invoices" : "Search bills"} value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder={isInvoice ? "Search invoice or customer…" : "Search bill, PO, or supplier…"} />
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
               {docChips.map(([id, label]) => (
                 <button
                   key={id}
@@ -261,16 +261,16 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                   aria-pressed={statusF === id}
                   onClick={() => (setStatusF(id), setPage(1))}
                   className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                    statusF === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"
+                    statusF === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"
                   }`}
                 >
                   {label}
-                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-white"}`}>{counts[id]}</span>
+                  <span className={`rounded-full px-1.5 text-[11px] ${statusF === id ? "bg-white/20" : "bg-[color:var(--surface)]"}`}>{counts[id]}</span>
                 </button>
               ))}
             </div>
 
-            <div className="overflow-x-auto border-t border-[#1f1218]/10">
+            <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label={isInvoice ? "Invoices" : "Bills"}>
                 {pageRows.map((c) => (
                   <MobileItem key={c.doc.id}>
@@ -279,7 +279,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                       subtitle={`${fmtDate(c.doc.date)}${c.doc.ref ? ` · ${c.doc.ref}` : ""}`}
                       aside={
                         <>
-                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5d4a52]">Balance</span>
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Balance</span>
                           <b className={`font-bold tabular-nums ${c.overdue ? "text-[#9f2a20]" : ""}`}>{idr(c.balance)}</b>
                         </>
                       }
@@ -289,7 +289,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                       <Chip tone={statusMeta[c.status].tone}>{statusMeta[c.status].label}</Chip>
                       {c.overdue && <Chip tone="red">Overdue</Chip>}
                       {c.payments > 0 && (
-                        <span className="text-xs text-[#5d4a52]">
+                        <span className="text-xs text-[color:var(--muted)]">
                           {c.payments} payment{c.payments === 1 ? "" : "s"}
                         </span>
                       )}
@@ -312,12 +312,12 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                         <button
                           type="button"
                           onClick={() => setPayModal({ kind, docId: c.doc.id })}
-                          className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                          className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                         >
                           {isInvoice ? "Record payment" : "Pay"}
                         </button>
                       ) : (
-                        <span className="px-2 text-xs font-bold text-[#5d4a52]">Settled</span>
+                        <span className="px-2 text-xs font-bold text-[color:var(--muted)]">Settled</span>
                       )}
                     </MobileActions>
                   </MobileItem>
@@ -325,7 +325,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
               </MobileList>
               <table className="hidden w-full min-w-[900px] text-left text-sm lg:table">
                 <thead>
-                  <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                  <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                     <th className="py-3 pl-5 pr-3">{isInvoice ? "Invoice" : "Bill"}</th>
                     <th className="px-3 py-3">{isInvoice ? "Customer" : "Supplier"}</th>
                     <th className="px-3 py-3">Status</th>
@@ -339,10 +339,10 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                 </thead>
                 <tbody>
                   {pageRows.map((c) => (
-                    <tr key={c.doc.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                    <tr key={c.doc.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">
                         <b className="block">{c.doc.number}</b>
-                        <span className="text-xs text-[#5d4a52]">
+                        <span className="text-xs text-[color:var(--muted)]">
                           {fmtDate(c.doc.date)}
                           {c.doc.ref ? ` · ${c.doc.ref}` : ""}
                         </span>
@@ -353,7 +353,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                           <Chip tone={statusMeta[c.status].tone}>{statusMeta[c.status].label}</Chip>
                           {c.overdue && <Chip tone="red">Overdue</Chip>}
                         </span>
-                        {c.payments > 0 && <span className="mt-1 block text-xs text-[#5d4a52]">{c.payments} payment{c.payments === 1 ? "" : "s"}</span>}
+                        {c.payments > 0 && <span className="mt-1 block text-xs text-[color:var(--muted)]">{c.payments} payment{c.payments === 1 ? "" : "s"}</span>}
                       </td>
                       <td className="px-3 py-3">
                         <span className="block">{fmtDate(c.doc.dueDate)}</span>
@@ -367,12 +367,12 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                             <button
                               type="button"
                               onClick={() => setPayModal({ kind, docId: c.doc.id })}
-                              className="rounded-full border border-[#1f1218]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[#ff9d66]/30"
+                              className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30"
                             >
                               {isInvoice ? "Record payment" : "Pay"}
                             </button>
                           ) : (
-                            <span className="px-2 text-xs font-bold text-[#5d4a52]">Settled</span>
+                            <span className="px-2 text-xs font-bold text-[color:var(--muted)]">Settled</span>
                           )}
                         </div>
                       </td>
@@ -401,10 +401,10 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                   aria-pressed={accountF === a.id}
                   onClick={() => (setAccountF(accountF === a.id ? "all" : a.id), setCpage(1))}
                   className={`rounded-[24px] border p-5 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 ${
-                    accountF === a.id ? "border-[#1f1218] bg-[#1f1218] text-white" : "border-[#1f1218]/10 bg-white hover:border-[#ff9d66]"
+                    accountF === a.id ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-white" : "border-[color:var(--ink)]/10 bg-[color:var(--surface)] hover:border-[color:var(--accent)]"
                   }`}
                 >
-                  <span className={`text-xs font-semibold ${accountF === a.id ? "text-white/70" : "text-[#5d4a52]"}`}>{accountTypeLabel[a.type]}</span>
+                  <span className={`text-xs font-semibold ${accountF === a.id ? "text-white/70" : "text-[color:var(--muted)]"}`}>{accountTypeLabel[a.type]}</span>
                   <span className="mt-1 block font-black">{a.name}</span>
                   <span className="mt-3 block text-xl font-black tabular-nums">{idr(balanceOf(a, txns))}</span>
                 </button>
@@ -413,7 +413,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
           </Reveal>
 
           <Reveal delay={250}>
-            <section className="rounded-[24px] border border-[#1f1218]/10 bg-white shadow-sm">
+            <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] shadow-sm">
               <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
                 <SearchBox label="Search transactions" value={cq} onChange={(v) => (setCq(v), setCpage(1))} placeholder="Search category, note, or invoice…" />
                 <Select label="Account" value={accountF} onChange={(v) => (setAccountF(v), setCpage(1))}>
@@ -424,13 +424,13 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                     </option>
                   ))}
                 </Select>
-                <p className="text-sm text-[#5d4a52] sm:ml-auto">
-                  {monthLabel}: in <b className="text-[#1f1218]">{idr(monthIn)}</b> · out <b className="text-[#1f1218]">{idr(monthOut)}</b> · net{" "}
-                  <b className={monthIn - monthOut < 0 ? "text-[#9f2a20]" : "text-[#1f1218]"}>{idr(monthIn - monthOut)}</b>
+                <p className="text-sm text-[color:var(--muted)] sm:ml-auto">
+                  {monthLabel}: in <b className="text-[color:var(--ink)]">{idr(monthIn)}</b> · out <b className="text-[color:var(--ink)]">{idr(monthOut)}</b> · net{" "}
+                  <b className={monthIn - monthOut < 0 ? "text-[#9f2a20]" : "text-[color:var(--ink)]"}>{idr(monthIn - monthOut)}</b>
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2 border-t border-[#1f1218]/10 px-4 py-3 sm:px-5">
+              <div className="flex flex-wrap gap-2 border-t border-[color:var(--ink)]/10 px-4 py-3 sm:px-5">
                 {flowChips.map(([id, label]) => (
                   <button
                     key={id}
@@ -438,16 +438,16 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                     aria-pressed={flowF === id}
                     onClick={() => (setFlowF(id), setCpage(1))}
                     className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-                      flowF === id ? "bg-[#1f1218] text-white" : "bg-[#1f1218]/[0.06] text-[#1f1218] hover:bg-[#ff9d66]/30"
+                      flowF === id ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"
                     }`}
                   >
                     {label}
-                    <span className={`rounded-full px-1.5 text-[11px] ${flowF === id ? "bg-white/20" : "bg-white"}`}>{flowCounts[id]}</span>
+                    <span className={`rounded-full px-1.5 text-[11px] ${flowF === id ? "bg-white/20" : "bg-[color:var(--surface)]"}`}>{flowCounts[id]}</span>
                   </button>
                 ))}
               </div>
 
-              <div className="overflow-x-auto border-t border-[#1f1218]/10">
+              <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
                 <MobileList label="Transactions">
                   {cPageRows.map((t) => {
                     const doc = docOf(t.docId);
@@ -465,7 +465,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                         />
                         <MobileChips>
                           <Chip tone="soft">{t.category}</Chip>
-                          <span className="text-xs text-[#5d4a52]">{accountName(t.accountId)}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{accountName(t.accountId)}</span>
                         </MobileChips>
                       </MobileItem>
                     );
@@ -473,7 +473,7 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                 </MobileList>
                 <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
                   <thead>
-                    <tr className="text-xs font-bold uppercase tracking-wider text-[#5d4a52]">
+                    <tr className="text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]">
                       <th className="py-3 pl-5 pr-3">Date</th>
                       <th className="px-3 py-3">Description</th>
                       <th className="px-3 py-3">Account</th>
@@ -485,11 +485,11 @@ export default function FinanceView({ data }: { data: FinanceData }) {
                     {cPageRows.map((t) => {
                       const doc = docOf(t.docId);
                       return (
-                        <tr key={t.id} className="border-t border-[#1f1218]/10 transition-colors duration-200 hover:bg-[#ff9d66]/10">
+                        <tr key={t.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                           <td className="py-3 pl-5 pr-3 whitespace-nowrap">{fmtDate(t.date)}</td>
                           <td className="px-3 py-3">
                             <span className="block font-semibold">{doc ? `${doc.number} · ${doc.party}` : t.note || t.category}</span>
-                            <span className="text-xs text-[#5d4a52]">by {t.by}</span>
+                            <span className="text-xs text-[color:var(--muted)]">by {t.by}</span>
                           </td>
                           <td className="px-3 py-3">{accountName(t.accountId)}</td>
                           <td className="px-3 py-3">
@@ -530,11 +530,11 @@ export default function FinanceView({ data }: { data: FinanceData }) {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1f1218] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
+        className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[color:var(--brand)] px-5 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#ff9d66] text-[#1f1218]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]">
           <Icon name="check" className="h-3 w-3" />
         </span>
         {toast}

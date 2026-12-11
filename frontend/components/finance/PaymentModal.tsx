@@ -50,7 +50,7 @@ export default function PaymentModal({ kind, open, accounts, today, initialDocId
   return (
     <Modal title={isInvoice ? "Record customer payment" : "Pay supplier bill"} onClose={onClose}>
       {open.length === 0 ? (
-        <p className="rounded-xl bg-[#ff9d66]/15 px-4 py-6 text-center text-sm font-semibold">{isInvoice ? "Every invoice is paid." : "Every bill is paid."} Nothing to record.</p>
+        <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-6 text-center text-sm font-semibold">{isInvoice ? "Every invoice is paid." : "Every bill is paid."} Nothing to record.</p>
       ) : (
         <form onSubmit={submit} noValidate className="grid gap-4">
           <Field id="f-doc" label={isInvoice ? "Invoice" : "Bill"}>
@@ -64,7 +64,7 @@ export default function PaymentModal({ kind, open, accounts, today, initialDocId
           </Field>
 
           {calc && (
-            <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-[#ff9d66]/15 px-4 py-3 text-sm font-semibold">
+            <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold">
               <span>
                 Total <b className="font-black">{idr(calc.doc.total)}</b>
               </span>
