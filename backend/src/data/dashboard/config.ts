@@ -1,4 +1,7 @@
 import { buildNotifications } from "../../store/events";
+import { currentActor } from "../../store/context";
+import { company, permissions, theme } from "../../store";
+import themeData from "./settingsTheme";
 import type { ShellConfig } from "../../types/dashboard/shell";
 
 /* =====================================================================
@@ -11,12 +14,24 @@ import type { ShellConfig } from "../../types/dashboard/shell";
    Catatan: hanya untuk prototipe. Untuk produksi, cek izin juga di server.
    ===================================================================== */
 
+const currentMe = () => {
+  const a = currentActor();
+  return { name: a?.name ?? "", email: a?.email ?? "", role: a ? a.role.charAt(0).toUpperCase() + a.role.slice(1) : "Staff", company: company.name };
+};
+
+/** Palet warna yang dipilih perusahaan ini, dalam bentuk yang langsung bisa dipakai frontend */
+const currentTheme = () => {
+  const palettes = theme.darkMode ? themeData.dark : themeData.light;
+  const chosen = palettes.find((p) => p.id === (theme.darkMode ? theme.dark : theme.light)) ?? palettes[0]!;
+  return { mode: theme.darkMode ? ("dark" as const) : ("light" as const), id: chosen.id, colors: chosen.colors };
+};
+
 export const config: ShellConfig = {
   settings: {
     allowRoleSwitch: true, // matikan sebelum rilis
     requireLogin: true,
     signInHref: "/auth/signIn", // sesuaikan dengan lokasi halaman Sign In Anda
-    fallbackUser: { name: "Guest Owner", email: "owner@etera.app", role: "Owner", company: "Toko Rina" },
+    fallbackUser: { name: "Guest", email: "", role: "Staff", company: "" }, // tidak dipakai: tanpa sesi, frontend diarahkan ke Sign In
   },
 
   roleInfo: {
@@ -27,32 +42,17 @@ export const config: ShellConfig = {
     staff: { label: "Staff", description: "Your tasks, orders, and stock alerts for today." },
   },
 
-  permissions: {
-    owner: [
-      "dashboard:view", "inventory:view", "inventory:manage", "inventory:adjust", "inventory:cost",
-      "sales:view", "sales:create", "sales:manage", "sales:payment", "sales:all", "purchasing:view", "purchasing:create", "purchasing:manage", "purchasing:receive", "purchasing:payment", "purchasing:all", "finance:view", "hr:view", "hr:manage", "hr:payroll", "reports:view", "team:manage", "team:roles", "settings:view", "settings:company",
-      "kpi:business", "chart:sales", "finance:receivables", "finance:cashflow", "products:top", "stock:low",
-      "orders:pending", "invoices:unpaid", "activity:view", "billing:plan", "onboarding:view",
-    ],
-    admin: [
-      "dashboard:view", "inventory:view", "inventory:manage", "inventory:adjust", "inventory:cost",
-      "sales:view", "sales:create", "sales:manage", "sales:payment", "sales:all", "purchasing:view", "purchasing:create", "purchasing:manage", "purchasing:receive", "purchasing:payment", "purchasing:all", "finance:view", "hr:view", "hr:manage", "reports:view", "team:manage", "settings:view", "settings:company",
-      "kpi:business", "chart:sales", "finance:receivables", "products:top", "stock:low",
-      "orders:pending", "invoices:unpaid", "activity:view", "onboarding:view",
-    ],
-    manager: [
-      "dashboard:view", "inventory:view", "inventory:manage", "inventory:adjust", "inventory:cost",
-      "sales:view", "sales:create", "sales:manage", "sales:all", "purchasing:view", "purchasing:create", "purchasing:manage", "purchasing:receive", "purchasing:all", "reports:view", "settings:view",
-      "kpi:business", "chart:sales", "products:top", "stock:low", "orders:pending", "activity:view",
-    ],
-    finance: [
-      "dashboard:view", "sales:view", "sales:payment", "sales:all", "hr:view", "hr:payroll", "purchasing:view", "purchasing:payment", "purchasing:all", "finance:view", "reports:view", "settings:view",
-      "kpi:business", "chart:sales", "finance:receivables", "finance:cashflow", "invoices:unpaid", "activity:view",
-    ],
-    staff: [
-      "dashboard:view", "inventory:view", "inventory:adjust", "sales:view", "sales:create", "settings:view",
-      "kpi:staff", "products:top", "stock:low", "orders:pending", "activity:view",
-    ],
+  // izin milik perusahaan yang sedang aktif (bisa diubah Owner di Team & Roles)
+  get permissions() {
+    return permissions;
+  },
+
+  // pengguna yang sedang melihat (dari akun yang login) dan tema perusahaan
+  get me() {
+    return currentMe();
+  },
+  get theme() {
+    return currentTheme();
   },
 
   // ready: false = tampil "Soon" dan belum bisa diklik. Ubah ke true setelah halamannya dibuat.

@@ -22,7 +22,7 @@ const onLeave = (empId: string, date: string, leaves: LeaveRequest[]) =>
    dari API dan cek izin di server, jangan kirim ke peran yang tidak berhak.
    ===================================================================== */
 
-export const employees: Employee[] = [
+export const seedEmployees: Employee[] = [
   { id: "e1", name: "Rina Pratama", position: "Owner", department: "Management", status: "active", phone: "0812-1000-0001", email: "owner@etera.app", joined: "2022-03-01", baseSalary: 15000000, allowance: 2000000 },
   { id: "e2", name: "Budi Santoso", position: "Operations Manager", department: "Operations", status: "active", phone: "0812-1000-0002", email: "admin@etera.app", joined: "2022-08-15", baseSalary: 12000000, allowance: 1500000 },
   { id: "e3", name: "Dewi Anggraini", position: "Sales & Purchasing Manager", department: "Sales", status: "active", phone: "0813-1000-0003", email: "manager@etera.app", joined: "2023-01-09", baseSalary: 9500000, allowance: 1200000 },
@@ -38,7 +38,7 @@ export const employees: Employee[] = [
 ];
 
 // jumlah hari cuti dihitung otomatis dari tanggal (hari kerja Sen–Jum)
-export const leaves: LeaveRequest[] = [
+export const seedLeaves: LeaveRequest[] = [
   { id: "l1", employeeId: "e6", type: "annual", from: "2026-11-26", to: "2026-11-27", reason: "Family event", status: "approved", requestedOn: "2026-11-18", decidedBy: "Budi Santoso" },
   { id: "l2", employeeId: "e9", type: "annual", from: "2026-12-14", to: "2026-12-18", reason: "Family trip", status: "pending", requestedOn: "2026-11-25" },
   { id: "l3", employeeId: "e5", type: "sick", from: "2026-11-17", to: "2026-11-18", reason: "Flu", status: "approved", requestedOn: "2026-11-17", decidedBy: "Budi Santoso" },
@@ -77,6 +77,14 @@ function buildAttendance(): Attendance[] {
   });
   return out;
 }
+
+/** Karyawan dan cuti perusahaan yang sedang aktif (diganti oleh activate() di store/index.ts) */
+export let employees: Employee[] = [];
+export let leaves: LeaveRequest[] = [];
+export const setHrData = (e: Employee[], l: LeaveRequest[]) => {
+  employees = e;
+  leaves = l;
+};
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PERIOD = TODAY.slice(0, 7); // bulan gaji = bulan berjalan

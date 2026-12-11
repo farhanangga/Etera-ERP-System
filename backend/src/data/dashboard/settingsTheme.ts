@@ -1,6 +1,7 @@
 /* Sumber data endpoint GET /api/dashboard/settings/theme. Dipindahkan dari halaman frontend
    (theme/page.tsx); tipe datanya ada di src/types/dashboard/. */
 import type { ThemeData } from "../../types/dashboard/settings";
+import { theme } from "../../store";
 
 /* DATA HALAMAN THEME COLOR (statis dulu). Izin halaman: settings:view.
    Pengguna hanya memilih kelompok warna yang sudah ditentukan di sini
@@ -9,9 +10,9 @@ import type { ThemeData } from "../../types/dashboard/settings";
    - accent     → sorotan, menu aktif, hover
    - background → latar halaman
    Tambah atau ubah kelompok dengan mengedit `light` dan `dark`.
-   `selected` = pilihan awal (id kelompok dan status dark mode).
-   Pilihan baru mengubah pratinjau di halaman ini, belum diterapkan ke
-   seluruh aplikasi. */
+   `selected` = pilihan perusahaan (id kelompok dan status dark mode), disimpan lewat
+   PUT /api/dashboard/settings/theme dan langsung diterapkan ke seluruh aplikasi
+   (warnanya dikirim lewat GET /config -> theme, lalu dijadikan variabel CSS). */
 const data: ThemeData = {
   light: [
     { id: "brown-orange", name: "Brown & Orange", description: "The ETERA default.", colors: { primary: "#1f1218", accent: "#ff9d66", background: "#ffffff" } },
@@ -25,7 +26,10 @@ const data: ThemeData = {
     { id: "dark-forest", name: "Dark Forest", description: "Deep green with a leaf accent.", colors: { primary: "#162b1e", accent: "#8bd17c", background: "#0d1a12" } },
     { id: "dark-plum", name: "Dark Plum", description: "Midnight purple with an orchid accent.", colors: { primary: "#2a1433", accent: "#e58cff", background: "#170b1c" } },
   ],
-  selected: { light: "brown-orange", dark: "dark-brown", darkMode: false },
+  // pilihan perusahaan yang sedang aktif (disimpan per perusahaan, lihat store/factories.ts)
+  get selected() {
+    return theme;
+  },
 };
 
 export default data;

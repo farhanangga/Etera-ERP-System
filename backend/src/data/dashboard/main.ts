@@ -13,6 +13,7 @@ import type { DashboardData } from "../../types/dashboard/shell";
 import type { ActivityModule } from "../../types/dashboard/settings";
 import { TODAY, TRANSFER, billedPoRows, bookedRows, company, customerOf, invoices, ledger, members, orderRows, productOf, products, stockOf, txns } from "../../store";
 import { getEvents, relTime } from "../../store/events";
+import { currentActor } from "../../store/context";
 import { addDays, daysBetween, weekday } from "../../store/util";
 
 /* ---------- format angka ---------- */
@@ -91,7 +92,7 @@ export default function build(): DashboardData {
 
   /* ---------- aktivitas ---------- */
   const areaOf: Partial<Record<ActivityModule, string>> = { sales: "sales", purchasing: "inventory", inventory: "inventory", finance: "finance", team: "team", hr: "team" };
-  const MINE = "Sari Wulandari"; // akun staf contoh: aktivitasnya muncul di "mine"
+  const MINE = currentActor()?.name ?? ""; // aktivitas milik pengguna yang sedang melihat
 
   /* ---------- produk terlaris ---------- */
   const sold = new Map<string, number>();
