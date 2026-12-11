@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createSessionToken, sessionCookie } from "@/lib/auth";
 
 /* Perantara antara form Sign In (browser) dan backend.
    API_SECRET_KEY hanya dibaca di server, jadi tidak pernah sampai ke browser. */
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: "Server configuration error" }, { status: 500 });
   }
 
-  let body: { email?: unknown; password?: unknown };
+  let body: { email?: unknown; password?: unknown; remember?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -30,7 +31,13 @@ export async function POST(req: Request) {
     if (!data) {
       return NextResponse.json({ success: false, message: "Unexpected response from server" }, { status: 502 });
     }
-    return NextResponse.json(data, { status: res.status });
+    const out = NextResponse.json(data, { status: res.status });
+    // login berhasil: pasang cookie sesi (httpOnly, ditandatangani) untuk perusahaan akun ini
+    if (res.ok && data.success && typeof data.data?.email === "string") {
+      const remember = body.remember === true;
+      out.cookies.set(sessionCookie(createSessionToken(data.data.email, remember), remember));
+    }
+    return out;
   } catch {
     return NextResponse.json({ success: false, message: "Can’t reach the server. Please try again." }, { status: 502 });
   }

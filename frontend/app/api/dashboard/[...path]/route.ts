@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { sessionEmail } from "@/lib/auth";
 
 /* Perantara antara halaman dashboard (browser) dan backend, untuk semua aksi simpan/ubah/hapus
    dan pembacaan data milik sendiri (/me). API_SECRET_KEY hanya dibaca di server, jadi tidak
-   pernah sampai ke browser. Browser mengirim email sesi di header x-user-email; backend yang
-   memeriksa izin perannya. Hanya jalur di bawah /api/dashboard/ yang diteruskan. */
+   pernah sampai ke browser. Akun yang bertindak diambil dari cookie sesi yang
+   ditandatangani (lib/auth.ts); backend memeriksa perusahaan dan izin perannya. Hanya jalur di bawah /api/dashboard/ yang diteruskan. */
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
@@ -11,6 +12,10 @@ async function forward(req: Request, ctx: Ctx) {
   const apiUrl = process.env.API_URL || "http://localhost:3001";
   const apiKey = process.env.API_SECRET_KEY;
   if (!apiKey) return NextResponse.json({ success: false, message: "Server configuration error" }, { status: 500 });
+
+  // akun yang bertindak = pemilik cookie sesi (ditandatangani server), bukan kiriman dari browser
+  const email = await sessionEmail();
+  if (!email) return NextResponse.json({ success: false, message: "Please sign in again." }, { status: 401 });
 
   const { path } = await ctx.params;
   if (!path.length || path.some((p) => !/^[A-Za-z0-9_-]+$/.test(p))) {
@@ -24,7 +29,7 @@ async function forward(req: Request, ctx: Ctx) {
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,
-        "x-user-email": req.headers.get("x-user-email") ?? "",
+        "x-user-email": email,
       },
       body: hasBody ? await req.text() : undefined,
       cache: "no-store",
