@@ -47,9 +47,9 @@ async function ShellWithConfig({ children }: { children: React.ReactNode }) {
   return <AppShell config={config}>{children}</AppShell>;
 }
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  // dicek sebelum apa pun dikirim ke browser, jadi tanpa sesi yang sah hasilnya redirect sungguhan (307)
-  if (!(await sessionEmail())) redirect(SIGN_IN);
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  // Penjagaan utama ada di proxy.ts (redirect sebelum render). Pemeriksaan di bawah ini
+  // (ShellWithConfig, di dalam Suspense) adalah lapisan kedua.
   return (
     <Suspense fallback={<ShellSkeleton />}>
       <ShellWithConfig>{children}</ShellWithConfig>

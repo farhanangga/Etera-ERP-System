@@ -11,6 +11,7 @@ import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, Mobi
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import EmployeeModal, { type EmployeePayload } from "./EmployeeModal";
+import CredentialsDialog, { type Credentials } from "./CredentialsDialog";
 import { addDays, annualUsed, attMeta, fmtDate, fmtDay, idr, initials, isWeekend, leaveDays, leaveMeta, leaveTypeLabel, minutesOf, onLeave, payrollOf, tenure } from "./helpers";
 import LeaveModal, { type LeavePayload } from "./LeaveModal";
 import type { AttStatus, Employee, HrData, LeaveRequest, LeaveStatus } from "./types";
@@ -42,6 +43,7 @@ export default function HrView({ data }: { data: HrData }) {
   const [confirmPay, setConfirmPay] = useState(false);
 
   const [empModal, setEmpModal] = useState<{ id?: string } | null>(null);
+  const [creds, setCreds] = useState<Credentials | null>(null); // akun baru / password baru, tampil sekali
   const [leaveModal, setLeaveModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -54,6 +56,7 @@ export default function HrView({ data }: { data: HrData }) {
   const canView = can("hr:view");
   const canManage = can("hr:manage");
   const canPayroll = can("hr:payroll");
+  const canCreateAccount = canManage && can("team:manage"); // karyawan baru = akun baru
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "employees", label: "Employees" },
@@ -143,14 +146,30 @@ export default function HrView({ data }: { data: HrData }) {
   const year = data.today.slice(0, 4);
 
   /* ---------- aksi ---------- */
+  // Karyawan baru = sekaligus akun login (peran dipilih di form). Passwordnya dibuat server dan tampil sekali.
   async function saveEmployee(p: EmployeePayload) {
     if (busy) return;
     const editing = empModal?.id;
-    const res = editing ? await send("PATCH", `hr/employees/${editing}`, p) : await send("POST", "hr/employees", p);
+    if (editing) {
+      const res = await send("PATCH", `hr/employees/${editing}`, p);
+      if (!res.ok) return setToast(res.message);
+      setToast(`${p.name} updated`);
+      setEmpModal(null);
+      return;
+    }
+    const res = await send<{ employee: Employee; account: { email: string; password: string } }>("POST", "hr/employees", p);
     if (!res.ok) return setToast(res.message);
-    if (!editing) setPage(1);
-    setToast(`${p.name} ${editing ? "updated" : "added"}`);
+    setPage(1);
     setEmpModal(null);
+    setCreds({ name: p.name, email: res.data.account.email, password: res.data.account.password, kind: "created" });
+  }
+
+  async function resetPassword(id: string) {
+    if (busy) return;
+    const res = await send<{ email: string; password: string }>("POST", `hr/employees/${id}/reset-password`);
+    if (!res.ok) return setToast(res.message);
+    setEmpModal(null);
+    setCreds({ name: empOf(id)?.name ?? "employee", email: res.data.email, password: res.data.password, kind: "reset" });
   }
 
   async function requestLeave(p: LeavePayload) {
@@ -224,7 +243,7 @@ export default function HrView({ data }: { data: HrData }) {
                   <Icon name="clock" className="h-4 w-4" />
                   New leave request
                 </button>
-                <button type="button" onClick={() => setEmpModal({})} className={btnPrimary}>
+                <button type="button" onClick={() => setEmpModal({})} disabled={!canCreateAccount} title={canCreateAccount ? undefined : "You need permission to manage the team to create accounts"} className={`${btnPrimary} disabled:pointer-events-none disabled:opacity-50`}>
                   <Icon name="plus" className="h-4 w-4" />
                   Add employee
                 </button>
@@ -313,7 +332,7 @@ export default function HrView({ data }: { data: HrData }) {
                         )}
                         <MobileField label="Contact" wide>
                           {e.phone || "—"}
-                          <span className="block break-all text-xs text-[color:var(--muted)]">{e.email}</span>
+                          <span className="block break-all text-xs text-[color:var(--muted)]">{e.email}{e.role ? ` · ${roleInfo[e.role].label}` : ""}</span>
                         </MobileField>
                       </MobileFields>
                       {canManage && (
@@ -365,7 +384,7 @@ export default function HrView({ data }: { data: HrData }) {
                         </td>
                         <td className="px-3 py-3">
                           <span className="block">{e.phone || "—"}</span>
-                          <span className="text-xs text-[color:var(--muted)]">{e.email}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{e.email}{e.role ? ` · ${roleInfo[e.role].label}` : ""}</span>
                         </td>
                         {canPayroll && <td className="px-3 py-3 text-right font-bold tabular-nums">{e.baseSalary > 0 ? idr(e.baseSalary) : "—"}</td>}
                         <td className="py-3 pl-3 pr-5">
@@ -752,8 +771,21 @@ export default function HrView({ data }: { data: HrData }) {
       )}
 
       {/* modal */}
+      {creds && <CredentialsDialog creds={creds} onClose={() => setCreds(null)} />}
       {empModal && (!empModal.id || editing) && (
-        <EmployeeModal key={empModal.id ?? "new"} employee={editing} departments={data.departments} today={data.today} canSalary={canPayroll} onClose={() => setEmpModal(null)} onSubmit={saveEmployee} />
+        <EmployeeModal
+          key={empModal.id ?? "new"}
+          employee={editing}
+          departments={data.departments}
+          today={data.today}
+          canSalary={canPayroll}
+          roles={(["owner", "admin", "manager", "finance", "staff"] as const).filter((r) => r !== "owner" || can("team:roles")).map((r) => ({ id: r, label: roleInfo[r].label, description: roleInfo[r].description }))}
+          emailDomain={(data.employees.find((x) => x.role === "owner")?.email.split("@")[1] ?? "company.etera").replace(/\.etera$/, "")}
+          canReset={can("team:manage")}
+          onResetPassword={() => editing && resetPassword(editing.id)}
+          onClose={() => setEmpModal(null)}
+          onSubmit={saveEmployee}
+        />
       )}
       {leaveModal && <LeaveModal employees={activeEmps} leaves={leaves} today={data.today} annualQuota={data.annualQuota} onClose={() => setLeaveModal(false)} onSubmit={requestLeave} />}
 

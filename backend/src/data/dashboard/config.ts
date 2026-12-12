@@ -1,7 +1,8 @@
 import { buildNotifications } from "../../store/events";
 import { currentActor } from "../../store/context";
-import { company, permissions, theme } from "../../store";
-import themeData from "./settingsTheme";
+import { themeOf } from "../../store/accountTheme";
+import { company, permissions } from "../../store";
+import { THEMES } from "./settingsTheme";
 import type { ShellConfig } from "../../types/dashboard/shell";
 
 /* =====================================================================
@@ -19,11 +20,13 @@ const currentMe = () => {
   return { name: a?.name ?? "", email: a?.email ?? "", role: a ? a.role.charAt(0).toUpperCase() + a.role.slice(1) : "Staff", company: company.name };
 };
 
-/** Palet warna yang dipilih perusahaan ini, dalam bentuk yang langsung bisa dipakai frontend */
+/** Palet warna yang dipilih akun yang sedang login, dalam bentuk yang langsung bisa dipakai frontend.
+    Mode (terang/gelap) mengikuti kelompok tema yang dipilih. */
 const currentTheme = () => {
-  const palettes = theme.darkMode ? themeData.dark : themeData.light;
-  const chosen = palettes.find((p) => p.id === (theme.darkMode ? theme.dark : theme.light)) ?? palettes[0]!;
-  return { mode: theme.darkMode ? ("dark" as const) : ("light" as const), id: chosen.id, colors: chosen.colors };
+  const id = themeOf(currentActor()?.email ?? "");
+  const dark = THEMES.dark.find((p) => p.id === id);
+  const chosen = dark ?? THEMES.light.find((p) => p.id === id) ?? THEMES.light[0]!;
+  return { mode: dark ? ("dark" as const) : ("light" as const), id: chosen.id, colors: chosen.colors };
 };
 
 export const config: ShellConfig = {
@@ -47,7 +50,7 @@ export const config: ShellConfig = {
     return permissions;
   },
 
-  // pengguna yang sedang melihat (dari akun yang login) dan tema perusahaan
+  // pengguna yang sedang melihat (dari akun yang login) dan tema miliknya
   get me() {
     return currentMe();
   },

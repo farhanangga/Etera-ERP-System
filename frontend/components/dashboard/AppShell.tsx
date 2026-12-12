@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clearSession } from "@/lib/session";
 import { themeCss } from "@/lib/theme";
 import { AppContext } from "./app-context";
@@ -50,14 +50,28 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
       await fetch("/api/auth/signOut", { method: "POST" }); // hapus cookie sesi di server
     } catch {}
     clearSession();
-    router.replace(config.settings.signInHref);
+    // muat ulang penuh: tidak ada data atau tema akun ini yang tertinggal untuk akun berikutnya
+    window.location.replace(config.settings.signInHref);
   }
 
   const css = useMemo(() => themeCss(config.theme), [config.theme]);
 
+  /* Tema hanya untuk dashboard. Next.js menyimpan halaman sebelumnya secara tersembunyi (tidak dihapus),
+     dan <style> yang tersembunyi tetap berlaku. Jadi matikan saat dashboard disembunyikan, supaya
+     landing page, Sign In, dan Sign Up selalu memakai warna bawaan. */
+  const styleRef = useRef<HTMLStyleElement>(null);
+  useLayoutEffect(() => {
+    const el = styleRef.current;
+    if (!el) return;
+    el.media = "all";
+    return () => {
+      el.media = "not all";
+    };
+  }, []);
+
   return (
     <AppContext.Provider value={{ role, user, roleInfo: config.roleInfo, can, updateUser, signOut }}>
-      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <style ref={styleRef} dangerouslySetInnerHTML={{ __html: css }} />
       <div className="app-shell min-h-[100svh] bg-[color:var(--page)] text-[color:var(--ink)]">
         <Sidebar
           menu={config.menu}

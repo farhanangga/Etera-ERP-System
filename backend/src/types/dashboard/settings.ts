@@ -27,8 +27,6 @@ export type NotificationsData = {
 };
 
 /* ---------- perusahaan ---------- */
-export type ThemeSelection = { light: string; dark: string; darkMode: boolean };
-
 export type CompanySettings = {
   name: string;
   address: string;
@@ -79,9 +77,9 @@ export type ThemePreset = {
 };
 
 export type ThemeData = {
-  light: ThemePreset[];
-  dark: ThemePreset[];
-  selected: ThemeSelection;
+  light: ThemePreset[]; // 6 tema terang
+  dark: ThemePreset[]; // 6 tema gelap (otomatis mode gelap saat dipilih)
+  selected: string; // id tema yang dipilih
 };
 
 /* ---------- informasi website ---------- */

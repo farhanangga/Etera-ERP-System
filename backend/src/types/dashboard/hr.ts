@@ -14,6 +14,8 @@ export type Employee = {
   joined: string; // YYYY-MM-DD
   baseSalary: number; // gaji pokok per bulan (Rp)
   allowance: number; // tunjangan tetap per bulan (Rp)
+  /** peran akun karyawan ini di aplikasi (diturunkan dari data tim, hanya untuk ditampilkan) */
+  role?: "owner" | "admin" | "manager" | "finance" | "staff";
 };
 
 export type LeaveRequest = {

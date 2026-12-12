@@ -22,7 +22,6 @@ type Props = {
 
 type Values = {
   name: string;
-  email: string;
   company: string;
   industry: string;
   password: string;
@@ -31,7 +30,14 @@ type Values = {
 };
 type Errors = Partial<Record<keyof Values, string>>;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Sama dengan companySlug() di backend: "Kawan Group" -> "kawangroup" */
+const slugOf = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 30);
 const strengthLabels = ["Too weak", "Weak", "Fair", "Good", "Strong"];
 
 const inputBase =
@@ -51,8 +57,6 @@ function strength(p: string) {
 function validate(v: Values): Errors {
   const e: Errors = {};
   if (v.name.trim().length < 2) e.name = "Please enter your full name.";
-  if (!v.email.trim()) e.email = "Please enter your email.";
-  else if (!EMAIL_RE.test(v.email.trim())) e.email = "Enter a valid email address.";
   if (v.company.trim().length < 2) e.company = "Please enter your company name.";
   if (!v.industry) e.industry = "Choose your industry.";
   if (v.password.length < 8) e.password = "Use at least 8 characters.";
@@ -123,7 +127,6 @@ export default function SignUpForm({
   const router = useRouter();
   const [values, setValues] = useState<Values>({
     name: "",
-    email: "",
     company: "",
     industry: "",
     password: "",
@@ -137,6 +140,7 @@ export default function SignUpForm({
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
 
   // kesalahan dari server (mis. email sudah terdaftar): hilang begitu kolomnya diubah
+  const [createdEmail, setCreatedEmail] = useState("");
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>();
   const errors: Errors = { ...validate(values), ...serverErrors };
@@ -170,7 +174,6 @@ export default function SignUpForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: values.name.trim(),
-          email: values.email.trim(),
           company: values.company.trim(),
           industry: values.industry,
           password: values.password,
@@ -193,6 +196,7 @@ export default function SignUpForm({
       else setFormError(json.message ?? "Something went wrong. Please try again.");
       return;
     }
+    setCreatedEmail((json as { data?: { email?: string } }).data?.email ?? "");
     setStatus("success");
   }
 
@@ -275,8 +279,15 @@ export default function SignUpForm({
                 <h2 className="mt-5 text-2xl font-black tracking-tight">Account created</h2>
                 <p className="mt-2 text-[color:var(--muted)]">
                   Welcome, {values.name.trim().split(" ")[0]}. <b className="text-[color:var(--ink)]">{values.company.trim()}</b> is
-                  ready. It starts empty: add your products, customers, and suppliers, then invite your team.
+                  ready. It starts empty: add your products, customers, and suppliers, then add your employees in HR (each one gets their own account).
                 </p>
+                {createdEmail && (
+                  <div className="mt-4 rounded-2xl border border-[color:var(--ink)]/12 bg-[color:var(--line-soft)] px-4 py-3 text-left">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-[color:var(--muted)]">Your login email</p>
+                    <p className="break-all font-mono text-sm font-bold">{createdEmail}</p>
+                    <p className="mt-1 text-xs text-[color:var(--muted)]">Save it. Use it with your password the next time you sign in.</p>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => router.push(redirectTo)}
@@ -307,20 +318,6 @@ export default function SignUpForm({
                       onBlur={() => blur("name")}
                       aria-invalid={!!err("name")}
                       className={cls("name")}
-                    />
-                  </Field>
-
-                  <Field id="email" label="Email" icon="mail" error={err("email")}>
-                    <input
-                      id="email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="you@company.com"
-                      value={values.email}
-                      onChange={(e) => set("email", e.target.value)}
-                      onBlur={() => blur("email")}
-                      aria-invalid={!!err("email")}
-                      className={cls("email")}
                     />
                   </Field>
 
@@ -359,6 +356,12 @@ export default function SignUpForm({
                   </div>
 
                   <div>
+                  <div className="rounded-2xl border border-[color:var(--ink)]/12 bg-[color:var(--line-soft)] px-4 py-3 text-[13px]">
+                    <p className="font-bold text-[color:var(--muted)]">Your login email (made from the company name)</p>
+                    <p className="mt-0.5 break-all font-mono text-sm font-bold">{slugOf(values.company).length >= 3 ? `${slugOf(values.company)}@${slugOf(values.company)}.etera` : "yourcompany@yourcompany.etera"}</p>
+                    <p className="mt-1 text-[color:var(--muted)]">You are the Owner. You create accounts for your employees later, together with adding them in HR.</p>
+                  </div>
+
                     <Field
                       id="password"
                       label="Password"

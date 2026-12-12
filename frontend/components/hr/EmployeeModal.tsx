@@ -4,36 +4,50 @@ import { useState } from "react";
 import Modal, { Field, btnGhost, btnPrimary, fieldCls } from "@/components/ui/Modal";
 import type { EmpStatus, Employee } from "./types";
 
-export type EmployeePayload = Omit<Employee, "id">;
+type RoleId = "owner" | "admin" | "manager" | "finance" | "staff";
+
+/** Yang dikirim ke server. Email dan ID karyawan dibuat otomatis oleh server, bukan diisi di sini. */
+export type EmployeePayload = Omit<Employee, "id" | "email" | "role"> & { role?: RoleId };
 
 type Props = {
-  /** kosong = karyawan baru */
+  /** kosong = karyawan baru (sekaligus membuat akun login) */
   employee?: Employee;
   departments: string[];
   today: string;
   /** true = boleh mengisi gaji (izin hr:payroll) */
   canSalary: boolean;
+  /** peran yang boleh dipilih untuk akun karyawan baru, beserta penjelasannya */
+  roles: { id: RoleId; label: string; description: string }[];
+  /** nama perusahaan tanpa spasi, untuk pratinjau alamat email */
+  emailDomain: string;
+  /** true = boleh mengatur ulang password akun ini */
+  canReset: boolean;
+  onResetPassword?: () => void;
   onClose: () => void;
   onSubmit: (payload: EmployeePayload) => void;
 };
 
-export default function EmployeeModal({ employee, departments, today, canSalary, onClose, onSubmit }: Props) {
+export default function EmployeeModal({ employee, departments, today, canSalary, roles, emailDomain, canReset, onResetPassword, onClose, onSubmit }: Props) {
   const [name, setName] = useState(employee?.name ?? "");
   const [position, setPosition] = useState(employee?.position ?? "");
   const [department, setDepartment] = useState(employee?.department ?? departments[0] ?? "");
   const [status, setStatus] = useState<EmpStatus>(employee?.status ?? "active");
   const [phone, setPhone] = useState(employee?.phone ?? "");
-  const [email, setEmail] = useState(employee?.email ?? "");
   const [joined, setJoined] = useState(employee?.joined ?? today);
+  const [role, setRole] = useState<RoleId>(roles.find((r) => r.id === "staff") ? "staff" : (roles[0]?.id ?? "staff"));
   const [base, setBase] = useState(String(employee?.baseSalary ?? ""));
   const [allowance, setAllowance] = useState(String(employee?.allowance ?? ""));
   const [error, setError] = useState<string>();
+
+  const first = name.trim().split(/\s+/)[0]?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "") || "name";
+  const [y, m, d] = joined.split("-");
+  const previewId = joined ? `${d}${m}${(y ?? "").slice(2)}····` : "······";
+  const picked = roles.find((r) => r.id === role);
 
   function submit(e: { preventDefault(): void }) {
     e.preventDefault();
     if (!name.trim()) return setError("Enter the employee’s name.");
     if (!position.trim()) return setError("Enter a job title.");
-    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Enter a valid email address.");
     if (!joined) return setError("Pick the join date.");
     const b = Number(base || 0);
     const a = Number(allowance || 0);
@@ -45,10 +59,10 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
       department,
       status,
       phone: phone.trim(),
-      email: email.trim(),
       joined,
       baseSalary: canSalary ? Math.round(b) : (employee?.baseSalary ?? 0),
       allowance: canSalary ? Math.round(a) : (employee?.allowance ?? 0),
+      ...(employee ? {} : { role }),
     });
   }
 
@@ -67,15 +81,15 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
         <div className="grid gap-4 sm:grid-cols-3">
           <Field id="e-dept" label="Department">
             <select id="e-dept" value={department} onChange={(e) => setDepartment(e.target.value)} className={`${fieldCls()} cursor-pointer`}>
-              {departments.map((d) => (
-                <option key={d} value={d}>
-                  {d}
+              {departments.map((dep) => (
+                <option key={dep} value={dep}>
+                  {dep}
                 </option>
               ))}
             </select>
           </Field>
           <Field id="e-joined" label="Join date">
-            <input id="e-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} className={fieldCls()} />
+            <input id="e-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} disabled={!!employee} className={`${fieldCls()} disabled:opacity-60`} />
           </Field>
           <Field id="e-status" label="Status">
             <select id="e-status" value={status} onChange={(e) => setStatus(e.target.value as EmpStatus)} className={`${fieldCls()} cursor-pointer`}>
@@ -85,14 +99,9 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="e-phone" label="Phone (optional)">
-            <input id="e-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0812-0000-0000" className={fieldCls()} />
-          </Field>
-          <Field id="e-email" label="Email (optional)">
-            <input id="e-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@tokorina.id" className={fieldCls(!!error && !!email && !/^\S+@\S+\.\S+$/.test(email))} />
-          </Field>
-        </div>
+        <Field id="e-phone" label="Phone (optional)">
+          <input id="e-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0812-0000-0000" className={fieldCls()} />
+        </Field>
 
         {canSalary ? (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -107,6 +116,44 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
           <p className="rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold text-[color:var(--muted)]">Salary is set by someone with payroll access. {employee ? "It stays as it is." : "This employee starts with no salary on file."}</p>
         )}
 
+        {/* akun login */}
+        <div className="grid gap-3 rounded-2xl border border-[color:var(--ink)]/12 bg-[color:var(--line-soft)] p-4">
+          <p className="text-sm font-extrabold">Login account</p>
+          {employee ? (
+            <>
+              <p className="break-all text-sm">
+                <span className="text-[color:var(--muted)]">Email: </span>
+                <b>{employee.email}</b>
+              </p>
+              <p className="text-sm">
+                <span className="text-[color:var(--muted)]">Role: </span>
+                <b className="capitalize">{employee.role ?? "no account"}</b>
+                <span className="text-[color:var(--muted)]"> · change roles in Team &amp; Roles</span>
+              </p>
+              {canReset && employee.role && (
+                <button type="button" onClick={onResetPassword} className="w-fit rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
+                  Reset password
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <Field id="e-role" label="Role (what they can do in ETERA)" hint={picked?.description}>
+                <select id="e-role" value={role} onChange={(e) => setRole(e.target.value as RoleId)} className={`${fieldCls()} cursor-pointer`}>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <p className="break-all text-xs text-[color:var(--muted)]">
+                Login email is made automatically: <b className="text-[color:var(--ink)]">{first}{previewId}@{emailDomain}.etera</b>. A temporary password is shown once after you save.
+              </p>
+            </>
+          )}
+        </div>
+
         {error && (
           <p role="alert" className="rounded-xl bg-[#c8362b]/10 px-4 py-2.5 text-sm font-semibold text-[#9f2a20]">
             {error}
@@ -118,7 +165,7 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
             Cancel
           </button>
           <button type="submit" className={btnPrimary}>
-            {employee ? "Save changes" : "Add employee"}
+            {employee ? "Save changes" : "Add employee & create account"}
           </button>
         </div>
       </form>

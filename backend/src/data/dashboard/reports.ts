@@ -5,8 +5,7 @@
    - pembelian per supplier = total PO yang sudah dipesan (sama dengan bill di Finance)
    Pendapatan di layar = unit x harga jual produk (sebelum PPN). */
 import type { ReportData } from "../../types/dashboard/reports";
-import seedInv from "../../store/seed/inventory";
-import { TODAY, billedPoRows, bookedRows, customerOf, products, stockOf, suppliers } from "../../store";
+import { TODAY, categories, billedPoRows, bookedRows, customerOf, products, stockOf, suppliers } from "../../store";
 import { monthsBetween } from "../../store/util";
 
 export default function build(): ReportData {
@@ -39,7 +38,7 @@ export default function build(): ReportData {
     today: TODAY,
     months,
     pageSize: 50,
-    categories: seedInv.categories,
+    categories,
     products: products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, category: p.category, unit: p.unit, cost: p.cost, price: p.price, stock: stockOf(p), min: p.min })),
     unitsSold,
     orders: orderCount,

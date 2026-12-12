@@ -76,9 +76,9 @@ export type ThemePreset = {
 };
 
 export type ThemeData = {
-  light: ThemePreset[];
-  dark: ThemePreset[];
-  selected: { light: string; dark: string; darkMode: boolean };
+  light: ThemePreset[]; // 6 tema terang
+  dark: ThemePreset[]; // 6 tema gelap (memilihnya otomatis menjadikan aplikasi bermode gelap)
+  selected: string; // id tema yang dipilih
 };
 
 /* ---------- informasi website ---------- */

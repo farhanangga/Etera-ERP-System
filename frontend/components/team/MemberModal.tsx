@@ -20,7 +20,7 @@ type Props = {
   onSuspend: () => void;
   onReactivate: () => void;
   onRemove: () => void;
-  onResend: () => void;
+  onResend?: () => void; // undangan sudah tidak dipakai (akun dibuat dari HR)
 };
 
 export default function MemberModal({ member, roles, roleInfo, today, canAssignOwner, blockedReason, onClose, onSaveRole, onSuspend, onReactivate, onRemove, onResend }: Props) {
@@ -73,7 +73,7 @@ export default function MemberModal({ member, roles, roleInfo, today, canAssignO
               <div className="flex flex-wrap items-center gap-2">
                 {confirm ? (
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    {confirm === "suspend" ? "Suspend this member?" : invited ? "Cancel this invite?" : "Remove from team?"}
+                    {confirm === "suspend" ? "Suspend this member?" : invited ? "Cancel this invite?" : "Remove this account? The employee stays in HR as inactive and can no longer sign in."}
                     <button
                       type="button"
                       onClick={confirm === "suspend" ? onSuspend : onRemove}

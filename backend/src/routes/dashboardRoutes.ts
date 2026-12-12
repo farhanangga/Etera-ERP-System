@@ -118,22 +118,21 @@ mutation("post", "finance/transactions", "finance:cashflow", (a, r) => act.addTr
 /* ---------- HR ---------- */
 mutation("post", "hr/employees", "hr:manage", (a, r) => act.createEmployee(a, body(r)));
 mutation("patch", "hr/employees/:id", "hr:manage", (a, r) => act.updateEmployee(a, String(r.params.id), body(r)));
+mutation("post", "hr/employees/:id/reset-password", "hr:manage", (a, r) => act.resetEmployeePassword(a, String(r.params.id)));
 mutation("post", "hr/leaves", "hr:manage", (a, r) => act.requestLeave(a, body(r)));
 mutation("patch", "hr/leaves/:id", "hr:manage", (a, r) => act.decideLeave(a, String(r.params.id), body(r).status));
 mutation("post", "hr/payroll/pay", "hr:payroll", (a) => act.payPayroll(a));
 
 /* ---------- Team & Roles ---------- */
-mutation("post", "team/members", "team:manage", (a, r) => act.inviteMember(a, body(r)));
 mutation("patch", "team/members/:id", "team:manage", (a, r) => act.changeMember(a, String(r.params.id), body(r)));
 mutation("delete", "team/members/:id", "team:manage", (a, r) => act.removeMember(a, String(r.params.id)));
-mutation("post", "team/members/:id/resend", "team:manage", (a, r) => act.resendInvite(a, String(r.params.id)));
 mutation("put", "team/permissions", "team:roles", (a, r) => act.savePermissions(a, body(r)));
 
 /* ---------- Settings ---------- */
 mutation("put", "settings/company", "settings:company", (a, r) => act.saveCompany(a, body(r)));
-mutation("put", "settings/theme", "settings:company", (a, r) => act.saveTheme(a, body(r)));
 
 /* ---------- Akun sendiri (Profile, Notifications) ---------- */
+mutation("put", "me/theme", null, (a, r) => act.saveTheme(a, body(r)));
 mutation("put", "me/notifications", "settings:view", (a, r) => act.saveNotificationPrefs(a, body(r)));
 mutation("patch", "me/profile", null, (a, r) => act.saveProfile(a, body(r)));
 mutation("put", "me/preferences", null, (a, r) => act.savePreferences(a, body(r)));

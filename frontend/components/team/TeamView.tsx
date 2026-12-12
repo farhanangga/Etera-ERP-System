@@ -12,7 +12,6 @@ import { MobileActions, MobileChips, MobileItem, MobileList } from "@/components
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import { daysAgo, initials, relTime, roleTone, statusMeta } from "./helpers";
-import InviteModal, { type InvitePayload } from "./InviteModal";
 import MemberModal from "./MemberModal";
 import type { Member, MemberStatus, TeamData } from "./types";
 
@@ -33,7 +32,6 @@ export default function TeamView({ data }: { data: TeamData }) {
   const [statusF, setStatusF] = useState<"all" | MemberStatus>("all");
   const [page, setPage] = useState(1);
   const [manageId, setManageId] = useState<string | null>(null);
-  const [invite, setInvite] = useState(false);
   const saved: PermMap = data.permissions; // izin yang tersimpan di server
   const [perms, setPerms] = useState<PermMap>(data.permissions); // izin yang sedang diedit
   const [toast, setToast] = useState<string | null>(null);
@@ -110,22 +108,6 @@ export default function TeamView({ data }: { data: TeamData }) {
     setManageId(null);
     setToast(m?.status === "invited" ? "Invite cancelled" : `${nameOf(id)} removed`);
   }
-  async function resend(id: string) {
-    if (busy) return;
-    const res = await send("POST", `team/members/${id}/resend`);
-    if (!res.ok) return setToast(res.message);
-    setToast(`Invite sent again to ${members.find((m) => m.id === id)?.email}`);
-  }
-  async function sendInvite(p: InvitePayload) {
-    if (busy) return;
-    const res = await send("POST", "team/members", p);
-    if (!res.ok) return setToast(res.message);
-    setInvite(false);
-    setStatusF("all");
-    setPage(1);
-    setToast(`Invite sent to ${p.email}`);
-  }
-
   /* ---------- izin per peran ---------- */
   const dirty = data.roles.some((r) => !sameSet(perms[r], saved[r]));
   function toggle(r: Role, p: Permission) {
@@ -160,7 +142,7 @@ export default function TeamView({ data }: { data: TeamData }) {
   }
 
   const managing = manageId ? members.find((m) => m.id === manageId) : undefined;
-  const statusChips: ["all" | MemberStatus, string][] = [["all", "All"], ["active", "Active"], ["invited", "Invited"], ["suspended", "Suspended"]];
+  const statusChips: ["all" | MemberStatus, string][] = [["all", "All"], ["active", "Active"], ["suspended", "Suspended"]];
   const th = "text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]";
 
   return (
@@ -171,12 +153,12 @@ export default function TeamView({ data }: { data: TeamData }) {
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Team & Roles</h1>
             <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
-            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Invite people, choose what each role can do, and keep access under control.</p>
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Choose what each role can do and keep access under control. Accounts are created together with a new employee in HR.</p>
           </div>
-          <button type="button" onClick={() => setInvite(true)} className={btnPrimary}>
+          <Link href="/dashboard/hr" className={btnPrimary}>
             <Icon name="plus" className="h-4 w-4" />
-            Invite member
-          </button>
+            Add employee &amp; account
+          </Link>
         </div>
       </Reveal>
 
@@ -184,7 +166,7 @@ export default function TeamView({ data }: { data: TeamData }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { icon: "user" as const, label: "Active members", value: String(count("active")), note: `${members.length} people in total` },
-          { icon: "mail" as const, label: "Pending invites", value: String(count("invited")), note: count("invited") > 0 ? "Waiting to join" : "No open invites" },
+          { icon: "mail" as const, label: "Employees with accounts", value: String(members.length), note: "Created from HR" },
           { icon: "lock" as const, label: "Suspended", value: String(count("suspended")), note: "Can’t sign in" },
           { icon: "shield" as const, label: "Owners & admins", value: String(managers), note: "Can manage the team" },
         ].map((k, i) => (
@@ -474,9 +456,6 @@ export default function TeamView({ data }: { data: TeamData }) {
       )}
 
       {/* modal */}
-      {invite && (
-        <InviteModal roles={data.roles} roleInfo={data.roleInfo} canInviteOwner={isOwnerLevel} existingEmails={members.map((m) => m.email.toLowerCase())} onClose={() => setInvite(false)} onSubmit={sendInvite} />
-      )}
       {managing && (
         <MemberModal
           key={managing.id}
@@ -491,7 +470,6 @@ export default function TeamView({ data }: { data: TeamData }) {
           onSuspend={() => setStatus(managing.id, "suspended")}
           onReactivate={() => setStatus(managing.id, "active")}
           onRemove={() => remove(managing.id)}
-          onResend={() => resend(managing.id)}
         />
       )}
 
