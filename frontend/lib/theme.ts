@@ -1,6 +1,6 @@
 import type { ThemeConfig } from "@/components/dashboard/types";
 
-/* Mengubah tema perusahaan (3 warna dari backend: primary, accent, background) menjadi variabel CSS
+/* Mengubah tema akun (3 warna dari backend: primary, accent, background) menjadi variabel CSS
    yang dipakai semua komponen (lihat app/globals.css untuk arti tiap variabel).
    - Mode terang: primary = teks dan sidebar/tombol, background = latar halaman, kartu putih.
    - Mode gelap: background = latar halaman, primary = kartu, teks terang.

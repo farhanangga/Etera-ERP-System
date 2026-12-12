@@ -2,6 +2,7 @@ import { Suspense, cache } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import Reveal from "@/components/ui/Reveal";
+import { fetchLanding, pricingFaqFallback } from "@/lib/landing";
 import { Container, SectionHeading } from "@/components/ui/Section";
 
 /* ===== Types ===== */
@@ -35,34 +36,7 @@ type ApiResponse = {
 };
 
 /* ===== Satu jalur API (di-cache, hanya 1 request per render) ===== */
-const getPricingFaq = cache(async (): Promise<PricingFaqData> => {
-  const apiUrl = process.env.API_URL || "http://localhost:3001";
-  const apiKey = process.env.API_SECRET_KEY;
-
-  if (!apiKey) {
-    throw new Error("API_SECRET_KEY is not configured");
-  }
-
-  const response = await fetch(`${apiUrl}/api/pricingFaq`, {
-    method: "GET",
-    headers: {
-      "x-api-key": apiKey,
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch pricing-faq: ${response.status}`);
-  }
-
-  const result: ApiResponse = await response.json();
-
-  if (!result.success) {
-    throw new Error(result.message);
-  }
-
-  return result.data;
-});
+const getPricingFaq = cache(async (): Promise<PricingFaqData> => fetchLanding<PricingFaqData>("pricingFaq", pricingFaqFallback as PricingFaqData));
 
 /* ===== Data statis CTA ===== */
 const cta = { label: "Start Now", href: "/auth/signUp" };

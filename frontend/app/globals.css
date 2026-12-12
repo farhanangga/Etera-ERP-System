@@ -3,7 +3,7 @@
 /* ---------- warna tema ----------
    Semua komponen memakai variabel ini (bukan warna tetap), jadi tema bisa diganti.
    Nilai di bawah = tema bawaan "Brown & Orange" (mode terang), dipakai landing page dan halaman
-   Sign In/Up. Di dashboard, nilainya ditimpa oleh tema perusahaan (lib/theme.ts → AppShell).
+   Sign In/Up. Di dashboard, nilainya ditimpa oleh tema akun (lib/theme.ts → AppShell).
      --ink      teks utama            --brand   permukaan gelap: sidebar, tombol utama
      --muted    teks sekunder         --accent  sorotan, menu aktif, hover
      --surface  kartu                 --page    latar halaman
@@ -85,7 +85,7 @@ body {
     border-radius: 9999px;
   }
   *::-webkit-scrollbar-thumb:hover {
-    background: #ff9d66;
+    background: var(--accent);
     background-clip: content-box;
   }
   .scroll-dark::-webkit-scrollbar-thumb {
@@ -96,13 +96,13 @@ body {
 
 /* ---------- scrollbar sidebar ----------
    Tersembunyi saat sidebar tidak disentuh. Saat kursor masuk, muncul pil tipis
-   berwarna lembut, dan berubah jadi oranye ETERA saat disorot atau ditarik. */
+   berwarna lembut, dan berubah jadi warna aksen tema saat disorot atau ditarik. */
 .sidebar-scroll {
   scrollbar-width: thin; /* Firefox */
   scrollbar-color: transparent transparent;
 }
 .sidebar-scroll:hover {
-  scrollbar-color: rgba(255, 157, 102, 0.55) transparent;
+  scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent;
 }
 
 /* Chrome, Edge, Safari: boleh diberi efek hover dan transisi */
@@ -128,10 +128,10 @@ body {
     background-color: rgba(255, 255, 255, 0.22);
   }
   .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: #ff9d66;
+    background-color: var(--accent);
   }
   .sidebar-scroll::-webkit-scrollbar-thumb:active {
-    background-color: #e8641f;
+    background-color: var(--accent-strong);
   }
 }
 

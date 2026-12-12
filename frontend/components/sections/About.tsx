@@ -1,5 +1,6 @@
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Reveal from "@/components/ui/Reveal";
+import { aboutFallback, fetchLanding } from "@/lib/landing";
 import { Container, SectionHeading } from "@/components/ui/Section";
 
 type AboutItem = {
@@ -15,32 +16,7 @@ type ApiResponse = {
 };
 
 async function getAbout(): Promise<AboutItem[]> {
-  const apiUrl = process.env.API_URL || "http://localhost:3001";
-  const apiKey = process.env.API_SECRET_KEY;
-
-  if (!apiKey) {
-    throw new Error("API_SECRET_KEY is not configured");
-  }
-
-  const response = await fetch(`${apiUrl}/api/about`, {
-    method: "GET",
-    headers: {
-      "x-api-key": apiKey,
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch about: ${response.status}`);
-  }
-
-  const result: ApiResponse = await response.json();
-
-  if (!result.success) {
-    throw new Error(result.message);
-  }
-
-  return result.data;
+  return fetchLanding<AboutItem[]>("about", aboutFallback);
 }
 
 export default async function About() {

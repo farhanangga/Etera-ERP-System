@@ -4,6 +4,7 @@ import heroImg from "@/public/assets/hero.png";
 import Navbar from "@/components/Navbar";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Reveal from "@/components/ui/Reveal";
+import { fetchLanding, heroFallback } from "@/lib/landing";
 
 type HeroData = {
   id: number;
@@ -18,32 +19,7 @@ type ApiResponse = {
 };
 
 async function getHero(): Promise<HeroData> {
-  const apiUrl = process.env.API_URL || "http://localhost:3001";
-  const apiKey = process.env.API_SECRET_KEY;
-
-  if (!apiKey) {
-    throw new Error("API_SECRET_KEY is not configured");
-  }
-
-  const response = await fetch(`${apiUrl}/api/hero`, {
-    method: "GET",
-    headers: {
-      "x-api-key": apiKey,
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch hero: ${response.status}`);
-  }
-
-  const result: ApiResponse = await response.json();
-
-  if (!result.success) {
-    throw new Error(result.message);
-  }
-
-  return result.data;
+  return fetchLanding<HeroData>("hero", heroFallback);
 }
 
 /* ===== Data statis ===== */

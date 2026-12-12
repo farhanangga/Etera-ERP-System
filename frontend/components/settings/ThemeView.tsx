@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
-import { useApi } from "@/lib/client-api";
+import { sendApi } from "@/lib/client-api";
 import Chip from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
-import { btnGhost, btnPrimary } from "@/components/ui/Modal";
-import { Card, SettingsPage, Toast, Toggle, sameJson, useToast } from "./parts";
+import { Card, SettingsPage, Toast, useToast } from "./parts";
 import type { ThemeData, ThemePalette, ThemePreset } from "./types";
 
-/* Memilih kelompok warna mengubah pratinjau di halaman ini. Setelah disimpan, tema berlaku untuk
-   seluruh aplikasi dan semua anggota perusahaan (disimpan per perusahaan; hanya yang punya izin
-   settings:company yang boleh mengubahnya). */
+/* Satu daftar 12 tema (6 terang + 6 gelap). Memilih tema gelap otomatis menjadikan aplikasi bermode
+   gelap, jadi tidak ada saklar terpisah. Di layar lebar, daftar ada di kiri dan pratinjau di kanan;
+   di layar kecil pratinjau disembunyikan. Sekali klik, tema langsung disimpan untuk akun yang login
+   saja (akun lain tidak berubah). */
 
 function Swatches({ colors }: { colors: ThemePalette }) {
   return (
@@ -23,72 +24,86 @@ function Swatches({ colors }: { colors: ThemePalette }) {
   );
 }
 
-function PresetGrid({
-  label,
-  presets,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  presets: ThemePreset[];
-  value: string;
-  onChange: (id: string) => void;
-  disabled?: boolean;
-}) {
+function ThemeCard({ preset, dark, on, onPick }: { preset: ThemePreset; dark: boolean; on: boolean; onPick: () => void }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      aria-disabled={disabled}
-      className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${disabled ? "pointer-events-none opacity-50" : ""}`}
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onPick}
+      className={`relative rounded-2xl border p-4 text-left transition-all duration-200 ${
+        on ? "border-[color:var(--accent)] bg-[color:var(--accent)]/10 ring-4 ring-[color:var(--accent)]/25" : "border-[color:var(--ink)]/10 bg-[color:var(--surface)] hover:border-[color:var(--ink)]/30"
+      }`}
     >
-      {presets.map((p) => {
-        const on = p.id === value;
-        return (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            disabled={disabled}
-            onClick={() => onChange(p.id)}
-            className={`relative rounded-2xl border p-4 text-left transition-all duration-200 ${
-              on ? "border-[color:var(--accent)] bg-[color:var(--accent)]/10 ring-4 ring-[color:var(--accent)]/25" : "border-[color:var(--ink)]/10 bg-[color:var(--surface)] hover:border-[color:var(--ink)]/30"
-            }`}
-          >
-            <Swatches colors={p.colors} />
-            <b className="mt-3 block text-[15px]">{p.name}</b>
-            <span className="mt-0.5 block text-sm text-[color:var(--muted)]">{p.description}</span>
-            {on && (
-              <span className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-[color:var(--brand)] text-white">
-                <Icon name="check" className="h-3.5 w-3.5" />
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+      <Swatches colors={preset.colors} />
+      <b className="mt-3 flex flex-wrap items-center gap-2 text-[15px]">
+        {preset.name}
+        {dark && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--ink)]/10 px-2 py-0.5 text-[11px] font-bold">
+            <Icon name="moon" className="h-3 w-3" />
+            Dark mode
+          </span>
+        )}
+      </b>
+      <span className="mt-0.5 block text-sm text-[color:var(--muted)]">{preset.description}</span>
+      {on && (
+        <span className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-[color:var(--brand)] text-white">
+          <Icon name="check" className="h-3.5 w-3.5" />
+        </span>
+      )}
+    </button>
   );
 }
 
-function Preview({ colors, dark }: { colors: ThemePalette; dark: boolean }) {
-  const text = dark ? "#f6eef1" : colors.primary;
+/** Pratinjau: dashboard mini dengan warna tema yang sedang dipilih */
+function Preview({ preset, dark }: { preset: ThemePreset; dark: boolean }) {
+  const { primary, accent, background } = preset.colors;
+  const page = background;
+  const card = dark ? primary : "#ffffff";
+  const ink = dark ? "#f4eef1" : primary;
+  const muted = dark ? "rgba(244,238,241,.6)" : `${primary}99`;
+  const side = dark ? `color-mix(in srgb, ${primary} 80%, #ffffff)` : primary;
+  const onAccent = dark ? background : primary;
+  const bars = [38, 62, 46, 80, 58, 92, 70];
   return (
-    <div className="overflow-hidden rounded-2xl border border-[color:var(--ink)]/10" aria-label="Theme preview">
-      <div className="flex h-28">
-        <div className="flex w-14 shrink-0 flex-col items-center gap-2 py-3 sm:w-24" style={{ backgroundColor: colors.primary }}>
-          <span className="h-5 w-5 rounded-full" style={{ backgroundColor: colors.accent }} />
-          <span className="h-1.5 w-8 rounded-full bg-[color:var(--surface)]/60 sm:w-12" />
-          <span className="h-1.5 w-8 rounded-full bg-[color:var(--surface)]/60 sm:w-12" />
-          <span className="h-1.5 w-8 rounded-full sm:w-12" style={{ backgroundColor: colors.accent }} />
-        </div>
-        <div className="flex flex-1 flex-col justify-center gap-2.5 px-5 transition-colors duration-300" style={{ backgroundColor: colors.background, color: text }}>
-          <p className="text-base font-black">Dashboard</p>
-          <span className="h-1.5 w-24 rounded-full" style={{ backgroundColor: colors.accent }} />
-          <span className="inline-flex w-fit rounded-full px-4 py-1.5 text-xs font-bold" style={{ backgroundColor: colors.accent, color: dark ? colors.background : colors.primary }}>
-            New sale
+    <div className="overflow-hidden rounded-2xl border border-[color:var(--ink)]/10" aria-label={`Preview of ${preset.name}`}>
+      <div className="flex h-[300px]">
+        <div className="flex w-24 shrink-0 flex-col gap-2 p-3" style={{ backgroundColor: side }}>
+          <span className="mb-2 flex items-center gap-1.5">
+            <span className="h-5 w-5 rounded-full" style={{ backgroundColor: accent }} />
+            <span className="h-2 w-10 rounded-full bg-white/70" />
           </span>
+          {["Dashboard", "Inventory", "Sales", "Finance", "HR"].map((l, i) => (
+            <span key={l} className="rounded-lg px-2 py-1.5 text-[10px] font-bold" style={i === 0 ? { backgroundColor: accent, color: onAccent } : { color: "rgba(255,255,255,.75)" }}>
+              {l}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-1 flex-col gap-3 p-4 transition-colors duration-300" style={{ backgroundColor: page, color: ink }}>
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-black">Dashboard</p>
+            <span className="rounded-full px-3 py-1 text-[10px] font-bold" style={{ backgroundColor: accent, color: onAccent }}>
+              New sale
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              ["Sales", "Rp 436 jt"],
+              ["Orders", "128"],
+            ].map(([l, v]) => (
+              <div key={l} className="rounded-xl p-2.5" style={{ backgroundColor: card, border: `1px solid ${dark ? "rgba(255,255,255,.12)" : `${primary}1f`}` }}>
+                <p className="text-[10px] font-semibold" style={{ color: muted }}>
+                  {l}
+                </p>
+                <p className="text-sm font-black">{v}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-1 items-end gap-1.5 rounded-xl p-3" style={{ backgroundColor: card, border: `1px solid ${dark ? "rgba(255,255,255,.12)" : `${primary}1f`}` }}>
+            {bars.map((h, i) => (
+              <span key={i} className="flex-1 rounded-t-md" style={{ height: `${h}%`, backgroundColor: i % 2 ? accent : dark ? "rgba(255,255,255,.35)" : primary }} />
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -96,87 +111,92 @@ function Preview({ colors, dark }: { colors: ThemePalette; dark: boolean }) {
 }
 
 function ThemeForm({ data }: { data: ThemeData }) {
+  const router = useRouter();
   const { toast, setToast } = useToast();
-  const { send, busy } = useApi();
-  const { can } = useApp();
-  const canEdit = can("settings:company");
-  const [saved, setSaved] = useState(data.selected);
-  const [draft, setDraft] = useState(data.selected);
+  const [selected, setSelected] = useState(data.selected);
+  const saved = useRef(data.selected); // yang sudah tersimpan di server
+  const latest = useRef(data.selected); // klik terakhir
+  const pending = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
 
-  const dirty = !sameJson(saved, draft);
-  const light = data.light.find((p) => p.id === draft.light) ?? data.light[0]!;
-  const dark = data.dark.find((p) => p.id === draft.dark) ?? data.dark[0]!;
-  const active = draft.darkMode ? dark : light;
+  // ikuti data server (mis. diubah dari perangkat lain) bila tidak sedang menyimpan
+  useEffect(() => {
+    if (pending.current) return;
+    saved.current = latest.current = data.selected;
+    setSelected(data.selected);
+  }, [data.selected]);
 
-  async function save(e: { preventDefault(): void }) {
-    e.preventDefault();
-    if (!canEdit || busy) return;
-    const res = await send("PUT", "settings/theme", draft); // setelah tersimpan, halaman diambil ulang dan warna langsung berlaku
-    if (!res.ok) return setToast(res.message);
-    setSaved(draft);
-    setToast("Theme saved");
+  const isDark = data.dark.some((p) => p.id === selected);
+  const active = [...data.light, ...data.dark].find((p) => p.id === selected) ?? data.light[0]!;
+
+  /** Klik = simpan. Permintaan dikirim berurutan, jadi klik cepat beruntun tetap berakhir di pilihan terakhir. */
+  function pick(id: string) {
+    if (id === latest.current) return;
+    latest.current = id;
+    setSelected(id);
+    pending.current += 1;
+    queue.current = queue.current.then(async () => {
+      const res = latest.current === id ? await sendApi("PUT", "me/theme", { id }) : null;
+      pending.current -= 1;
+      if (res?.ok) saved.current = id;
+      if (!res || latest.current !== id) return; // sudah ada klik yang lebih baru
+      if (!res.ok) {
+        latest.current = saved.current;
+        setSelected(saved.current);
+      }
+      setToast(res.ok ? "Theme saved" : res.message);
+      router.refresh(); // halaman diambil ulang dan warna langsung berlaku
+    });
   }
 
   return (
-    <form onSubmit={save} className="grid gap-5">
-      {/* pratinjau: menempel di bawah topbar supaya tetap terlihat saat memilih tema */}
-      <section className="sticky top-[76px] z-20 self-start rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-4 shadow-[0_12px_28px_-18px_rgba(31,18,24,.45)] sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="mr-auto leading-tight">
-            <h2 className="text-lg font-black tracking-tight">Preview</h2>
-            <p className="text-sm text-[color:var(--muted)]">
-              {active.name} · {draft.darkMode ? "Dark mode" : "Light"}
-            </p>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+      {/* kiri: memilih tema */}
+      <div className="grid gap-5">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold text-[color:var(--muted)]">
+          <Chip tone="orange">Only your account</Chip>
+          <span className="min-w-[12rem] flex-1">Click a theme to use it. It is saved right away and doesn’t change other accounts.</span>
+        </div>
+
+        <Card title="Light themes" text="Bright pages with white cards.">
+          <div role="radiogroup" aria-label="Light themes" className="grid gap-3 sm:grid-cols-2">
+            {data.light.map((p) => (
+              <ThemeCard key={p.id} preset={p} dark={false} on={p.id === selected} onPick={() => pick(p.id)} />
+            ))}
           </div>
-          <button type="button" onClick={() => setDraft(saved)} disabled={!dirty} className={`${btnGhost} px-4! py-2! disabled:pointer-events-none disabled:opacity-50`}>
-            Discard
-          </button>
-          <button type="submit" disabled={!dirty || !canEdit || busy} className={`${btnPrimary} px-4! py-2! disabled:pointer-events-none disabled:opacity-50`}>
-            Save changes
-          </button>
-        </div>
-        <Preview colors={active.colors} dark={draft.darkMode} />
-      </section>
+        </Card>
 
-      <p className="flex items-start gap-3 rounded-2xl bg-[color:var(--accent)]/15 px-4 py-3 text-sm font-semibold text-[color:var(--muted)]">
-        <Icon name="info" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[color:var(--ink)]" />
-        <span>
-          <Chip tone="orange">{canEdit ? "Applies to everyone" : "View only"}</Chip>{" "}
-          <span className="ml-1">
-            {canEdit ? "Saving changes the colors of the whole app for everyone in your company." : "Only an Owner or Admin can change the company theme. You can still try the colors in the preview."}
-          </span>
-        </span>
-      </p>
+        <Card title="Dark themes" text="These color groups switch the whole app to dark mode automatically.">
+          <div role="radiogroup" aria-label="Dark themes" className="grid gap-3 sm:grid-cols-2">
+            {data.dark.map((p) => (
+              <ThemeCard key={p.id} preset={p} dark on={p.id === selected} onPick={() => pick(p.id)} />
+            ))}
+          </div>
+        </Card>
+      </div>
 
-      <Card title="Color theme" text="Pick one of the ready-made color groups for the light appearance.">
-        <PresetGrid label="Light color theme" presets={data.light} value={draft.light} onChange={(id) => setDraft({ ...draft, light: id })} />
-      </Card>
-
-      <Card title="Dark mode">
-        <div className="flex items-center gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[color:var(--accent)]/25">
-            <Icon name="moon" className="h-5 w-5" />
-          </span>
-          <span className="min-w-0 flex-1 leading-tight">
-            <b className="block text-[15px]">Use dark mode</b>
-            <span className="mt-0.5 block text-sm text-[color:var(--muted)]">{draft.darkMode ? "Choose a dark color group below." : "Turn on to choose a dark color group."}</span>
-          </span>
-          <Toggle checked={draft.darkMode} onChange={(v) => setDraft({ ...draft, darkMode: v })} label="Dark mode" />
+      {/* kanan: pratinjau (hanya di layar lebar) */}
+      <aside className="sticky top-[76px] hidden rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-[0_12px_28px_-18px_rgba(31,18,24,.45)] lg:block" aria-label="Theme preview">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="leading-tight">
+            <h2 className="text-lg font-black tracking-tight">Preview</h2>
+            <p className="text-sm text-[color:var(--muted)]">{active.name}</p>
+          </div>
+          <Chip tone={isDark ? "brown" : "soft"}>{isDark ? "Dark mode" : "Light"}</Chip>
         </div>
-        <div className="mt-5">
-          <PresetGrid label="Dark color theme" presets={data.dark} value={draft.dark} onChange={(id) => setDraft({ ...draft, dark: id })} disabled={!draft.darkMode} />
-        </div>
-      </Card>
+        <Preview preset={active} dark={isDark} />
+      </aside>
 
       <Toast message={toast} />
-    </form>
+    </div>
   );
 }
 
 export default function ThemeView({ data }: { data: ThemeData }) {
+  const { user } = useApp();
   return (
-    <SettingsPage title="Theme color" text="Choose a ready-made color group, for light and dark mode." perm="settings:view">
-      <ThemeForm data={data} />
+    <SettingsPage title="Theme color" text="Pick one of 12 color groups. Dark groups turn on dark mode for you." perm="settings:view">
+      <ThemeForm key={user.email} data={data} />
     </SettingsPage>
   );
 }
