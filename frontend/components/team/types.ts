@@ -12,12 +12,24 @@ export type Member = {
   invitedOn?: string; // YYYY-MM-DD, hanya untuk status "invited"
 };
 
+/** Peran = kelompok/divisi. Nama jabatan karyawan bebas, tetapi peran yang sama mengelompokkan mereka. */
+export type RoleDef = {
+  id: string;
+  label: string;
+  description: string;
+  builtin: boolean;
+  headEmail?: string;
+  headName?: string;
+  members: number;
+};
+
 export type PermGroup = { group: string; items: { perm: Permission; label: string; hint?: string }[] };
 
 export type TeamData = {
   today: string; // YYYY-MM-DD
   pageSize: number;
   roles: Role[]; // urutan kolom, dari akses terluas
+  roleDefs: RoleDef[];
   roleInfo: Record<Role, { label: string; description: string }>;
   permissions: Record<Role, Permission[]>; // dari GET /api/dashboard/config (backend)
   catalog: PermGroup[];

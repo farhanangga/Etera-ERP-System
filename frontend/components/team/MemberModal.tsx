@@ -73,7 +73,7 @@ export default function MemberModal({ member, roles, roleInfo, today, canAssignO
               <div className="flex flex-wrap items-center gap-2">
                 {confirm ? (
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    {confirm === "suspend" ? "Suspend this member?" : invited ? "Cancel this invite?" : "Remove this account? The employee stays in HR as inactive and can no longer sign in."}
+                    {confirm === "suspend" ? "Deactivate this account? They won’t be able to sign in until you reactivate it." : invited ? "Cancel this invite?" : "Remove this account? The employee stays in HR as inactive and can no longer sign in."}
                     <button
                       type="button"
                       onClick={confirm === "suspend" ? onSuspend : onRemove}
@@ -89,7 +89,7 @@ export default function MemberModal({ member, roles, roleInfo, today, canAssignO
                   <>
                     {member.status === "active" && (
                       <button type="button" onClick={() => setConfirm("suspend")} className="rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
-                        Suspend
+                        Deactivate
                       </button>
                     )}
                     {member.status === "suspended" && (

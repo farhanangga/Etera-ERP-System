@@ -28,10 +28,11 @@ export function relTime(iso: string | undefined, today: string) {
 
 export const daysAgo = (iso: string, today: string) => Math.max(dayDiff(iso, today), 0);
 
-export const roleTone: Record<Role, ChipTone> = { owner: "brown", admin: "orange", manager: "soft", finance: "soft", staff: "soft" };
+/** Owner dan Admin berwarna; peran lain (termasuk yang dibuat sendiri) memakai warna lembut */
+export const roleTone: Record<Role, ChipTone | undefined> = { owner: "brown", admin: "orange" };
 
 export const statusMeta: Record<MemberStatus, { label: string; tone: ChipTone }> = {
   active: { label: "Active", tone: "brown" },
   invited: { label: "Invited", tone: "orange" },
-  suspended: { label: "Suspended", tone: "red" },
+  suspended: { label: "Deactivated", tone: "red" },
 };

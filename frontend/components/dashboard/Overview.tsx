@@ -135,7 +135,7 @@ export default function Overview({ data }: Props) {
 
   const kpis = data.kpis.filter((k) => can(k.perm));
   const actions = data.quickActions.filter((a) => can(a.perm)).slice(0, 3);
-  const areas = data.activityAreas[role];
+  const areas = data.activityAreas[role] ?? ["mine"];
   const activity = data.activity.filter((a) => a.areas.some((x) => areas.includes(x)));
 
   const kpiCols: Record<number, string> = { 1: "xl:grid-cols-1", 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4" };

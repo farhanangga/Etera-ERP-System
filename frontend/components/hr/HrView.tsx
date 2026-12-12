@@ -12,6 +12,8 @@ import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import EmployeeModal, { type EmployeePayload } from "./EmployeeModal";
 import CredentialsDialog, { type Credentials } from "./CredentialsDialog";
+import PayModal from "./PayModal";
+import ResetPasswordModal from "./ResetPasswordModal";
 import { addDays, annualUsed, attMeta, fmtDate, fmtDay, idr, initials, isWeekend, leaveDays, leaveMeta, leaveTypeLabel, minutesOf, onLeave, payrollOf, tenure } from "./helpers";
 import LeaveModal, { type LeavePayload } from "./LeaveModal";
 import type { AttStatus, Employee, HrData, LeaveRequest, LeaveStatus } from "./types";
@@ -39,8 +41,9 @@ export default function HrView({ data }: { data: HrData }) {
   const [attDate, setAttDate] = useState(data.today);
   const [leaveF, setLeaveF] = useState<"all" | LeaveStatus>("all");
   const [lpage, setLpage] = useState(1);
-  const paid = data.payrollPaid; // payroll bulan ini sudah dibayar? (dibayar = tercatat sebagai Salaries di Finance)
-  const [confirmPay, setConfirmPay] = useState(false);
+  const paidMap = data.payrollPaid; // gaji bulan ini yang sudah dibayar, per karyawan (tercatat sebagai Salaries di Finance)
+  const [payFor, setPayFor] = useState<string[] | null>(null); // id karyawan yang sedang akan dibayar
+  const [resetFor, setResetFor] = useState<string | null>(null); // id karyawan yang password-nya diatur ulang
 
   const [empModal, setEmpModal] = useState<{ id?: string } | null>(null);
   const [creds, setCreds] = useState<Credentials | null>(null); // akun baru / password baru, tampil sekali
@@ -78,13 +81,18 @@ export default function HrView({ data }: { data: HrData }) {
   const pending = leaves.filter((l) => l.status === "pending").length;
   const payroll = useMemo(() => activeEmps.map((e) => payrollOf(e, leaves, data)), [activeEmps, leaves, data]);
   const netTotal = payroll.reduce((s, r) => s + r.net, 0);
+  const isPaid = (id: string) => !!paidMap[id];
+  const payable = payroll.filter((r) => !isPaid(r.employee.id) && r.net > 0);
+  const paidCount = payroll.filter((r) => isPaid(r.employee.id)).length;
+  const paidTotal = payroll.reduce((s, r) => s + (paidMap[r.employee.id]?.amount ?? 0), 0);
+  const payAccountName = (id: string) => data.payAccounts.find((a) => a.id === id)?.name ?? "";
 
   const kpis: { icon: IconName; label: string; value: string; note: string }[] = [
     { icon: "hr", label: "Active employees", value: String(activeEmps.length), note: `${employees.length - activeEmps.length} inactive` },
     { icon: "check", label: "Present today", value: `${presentToday} of ${activeEmps.length - onLeaveToday}`, note: lateToday > 0 ? `${lateToday} arrived late` : "No late arrivals" },
     { icon: "clock", label: "On leave today", value: String(onLeaveToday), note: onLeaveToday === 1 ? "1 person away" : `${onLeaveToday} people away` },
     { icon: "alert", label: "Pending leave requests", value: String(pending), note: pending > 0 ? "Waiting for a decision" : "All requests handled" },
-    ...(canPayroll ? [{ icon: "finance" as IconName, label: `Payroll · ${data.period.label}`, value: idr(netTotal), note: "Net pay for active employees" }] : []),
+    ...(canPayroll ? [{ icon: "finance" as IconName, label: `Payroll · ${data.period.label}`, value: idr(netTotal), note: `${paidCount} of ${payroll.length} paid` }] : []),
   ];
   const kpiCols: Record<number, string> = { 4: "xl:grid-cols-4", 5: "xl:grid-cols-5" };
 
@@ -164,10 +172,11 @@ export default function HrView({ data }: { data: HrData }) {
     setCreds({ name: p.name, email: res.data.account.email, password: res.data.account.password, kind: "created" });
   }
 
-  async function resetPassword(id: string) {
+  async function resetPassword(id: string, password: string) {
     if (busy) return;
-    const res = await send<{ email: string; password: string }>("POST", `hr/employees/${id}/reset-password`);
+    const res = await send<{ email: string; password: string }>("POST", `hr/employees/${id}/reset-password`, { password });
     if (!res.ok) return setToast(res.message);
+    setResetFor(null);
     setEmpModal(null);
     setCreds({ name: empOf(id)?.name ?? "employee", email: res.data.email, password: res.data.password, kind: "reset" });
   }
@@ -190,12 +199,12 @@ export default function HrView({ data }: { data: HrData }) {
     setToast(`Leave ${status === "approved" ? "approved" : "rejected"} for ${empOf(l?.employeeId ?? "")?.name ?? "employee"}`);
   }
 
-  async function markPaid() {
-    if (busy) return;
-    const res = await send("POST", "hr/payroll/pay");
-    setConfirmPay(false);
+  async function paySalaries(accountId: string) {
+    if (busy || !payFor) return;
+    const res = await send<{ count: number; amount: number }>("POST", "hr/payroll/pay", { employeeIds: payFor, accountId });
     if (!res.ok) return setToast(res.message);
-    setToast(`${data.period.label} payroll marked as paid`);
+    setPayFor(null);
+    setToast(res.data.count === 1 ? `Salary of ${empOf(payFor[0]!)?.name ?? "employee"} marked as sent (${idr(res.data.amount)})` : `${res.data.count} salaries marked as sent (${idr(res.data.amount)})`);
   }
 
   /* ---------- tanpa akses ---------- */
@@ -272,7 +281,7 @@ export default function HrView({ data }: { data: HrData }) {
               type="button"
               role="tab"
               aria-selected={active === t.id}
-              onClick={() => (setTab(t.id), setConfirmPay(false))}
+              onClick={() => setTab(t.id)}
               className={`rounded-full px-4 py-2 text-sm font-bold transition-colors duration-200 ${active === t.id ? "bg-[color:var(--brand)] text-white" : "text-[color:var(--muted)] hover:text-[color:var(--ink)]"}`}
             >
               {t.label}
@@ -332,7 +341,7 @@ export default function HrView({ data }: { data: HrData }) {
                         )}
                         <MobileField label="Contact" wide>
                           {e.phone || "—"}
-                          <span className="block break-all text-xs text-[color:var(--muted)]">{e.email}{e.role ? ` · ${roleInfo[e.role].label}` : ""}</span>
+                          <span className="block break-all text-xs text-[color:var(--muted)]">{e.email}{e.role ? ` · ${roleInfo[e.role]?.label ?? e.role}` : ""}</span>
                         </MobileField>
                       </MobileFields>
                       {canManage && (
@@ -384,7 +393,7 @@ export default function HrView({ data }: { data: HrData }) {
                         </td>
                         <td className="px-3 py-3">
                           <span className="block">{e.phone || "—"}</span>
-                          <span className="text-xs text-[color:var(--muted)]">{e.email}{e.role ? ` · ${roleInfo[e.role].label}` : ""}</span>
+                          <span className="text-xs text-[color:var(--muted)]">{e.email}{e.role ? ` · ${roleInfo[e.role]?.label ?? e.role}` : ""}</span>
                         </td>
                         {canPayroll && <td className="px-3 py-3 text-right font-bold tabular-nums">{e.baseSalary > 0 ? idr(e.baseSalary) : "—"}</td>}
                         <td className="py-3 pl-3 pr-5">
@@ -650,107 +659,127 @@ export default function HrView({ data }: { data: HrData }) {
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-lg font-black">{data.period.label}</h2>
-                <Chip tone={paid ? "brown" : "orange"}>{paid ? `Paid on ${fmtDate(paid.date)}` : "Not paid yet"}</Chip>
+                <Chip tone={paidCount === payroll.length && payroll.length > 0 ? "brown" : "orange"}>
+                  {paidCount} of {payroll.length} paid
+                </Chip>
+                {payable.length > 0 && <span className="text-xs font-semibold text-[color:var(--muted)]">{idr(netTotal - paidTotal)} left to pay</span>}
               </div>
-              {!paid &&
-                (confirmPay ? (
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    Mark {idr(netTotal)} as paid?
-                    <button type="button" onClick={markPaid} className="rounded-full bg-[color:var(--brand)] px-4 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
-                      Yes, mark as paid
-                    </button>
-                    <button type="button" onClick={() => setConfirmPay(false)} className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--ink)]/[0.08]">
-                      Not yet
-                    </button>
-                  </span>
-                ) : (
-                  <button type="button" onClick={() => setConfirmPay(true)} className={btnPrimary}>
-                    <Icon name="check" className="h-4 w-4" />
-                    Mark as paid
-                  </button>
-                ))}
+              {payable.length > 0 && (
+                <button type="button" onClick={() => setPayFor(payable.map((r) => r.employee.id))} className={btnPrimary}>
+                  <Icon name="check" className="h-4 w-4" />
+                  Pay all unpaid ({payable.length})
+                </button>
+              )}
             </div>
+            <p className="mx-4 mb-4 rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold sm:mx-5">Each payment is recorded in Finance as money out (Salaries). Employees see the status of their own salary in My Salary.</p>
             <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
               <MobileList label="Payroll">
-                {payroll.map((r) => (
-                  <MobileItem key={r.employee.id}>
-                    <div className="flex items-center gap-3">
-                      <Avatar name={r.employee.name} />
-                      <span className="min-w-0 flex-1 leading-tight">
-                        <b className="block truncate">{r.employee.name}</b>
-                        <span className="block truncate text-xs text-[color:var(--muted)]">{r.employee.position}</span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Net pay</span>
-                        <b className="font-black tabular-nums">{idr(r.net)}</b>
-                      </span>
-                    </div>
-                    <MobileFields>
-                      <MobileField label="Base salary">
-                        <span className="tabular-nums">{idr(r.employee.baseSalary)}</span>
-                      </MobileField>
-                      <MobileField label="Allowance">
-                        <span className="tabular-nums">{idr(r.employee.allowance)}</span>
-                      </MobileField>
-                      <MobileField label="Deductions" wide>
-                        <span className="tabular-nums">− {idr(r.social + r.unpaid)}</span>
-                        <span className="block text-xs text-[color:var(--muted)]">
-                          Social security {idr(r.social)}
-                          {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
+                {payroll.map((r) => {
+                  const entry = paidMap[r.employee.id];
+                  return (
+                    <MobileItem key={r.employee.id}>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={r.employee.name} />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <b className="block truncate">{r.employee.name}</b>
+                          <span className="block truncate text-xs text-[color:var(--muted)]">{r.employee.position}</span>
                         </span>
-                      </MobileField>
-                    </MobileFields>
-                  </MobileItem>
-                ))}
+                        <span className="shrink-0 text-right">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Net pay</span>
+                          <b className="font-black tabular-nums">{idr(entry?.amount ?? r.net)}</b>
+                        </span>
+                      </div>
+                      <MobileChips>
+                        <Chip tone={entry ? "brown" : "orange"}>{entry ? `Paid ${fmtDate(entry.date)}` : "Not paid yet"}</Chip>
+                        {entry && <span className="text-xs text-[color:var(--muted)]">from {payAccountName(entry.accountId)}</span>}
+                      </MobileChips>
+                      <MobileFields>
+                        <MobileField label="Base salary">
+                          <span className="tabular-nums">{idr(r.employee.baseSalary)}</span>
+                        </MobileField>
+                        <MobileField label="Allowance">
+                          <span className="tabular-nums">{idr(r.employee.allowance)}</span>
+                        </MobileField>
+                        <MobileField label="Deductions" wide>
+                          <span className="tabular-nums">− {idr(r.social + r.unpaid)}</span>
+                          <span className="block text-xs text-[color:var(--muted)]">
+                            Social security {idr(r.social)}
+                            {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
+                          </span>
+                        </MobileField>
+                      </MobileFields>
+                      {!entry && r.net > 0 && (
+                        <MobileActions>
+                          <button type="button" onClick={() => setPayFor([r.employee.id])} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
+                            Pay
+                          </button>
+                        </MobileActions>
+                      )}
+                    </MobileItem>
+                  );
+                })}
                 <MobileItem className="bg-[color:var(--ink)]/[0.04]">
                   <MobileHead title={`Total · ${payroll.length} employees`} aside={<b className="font-black tabular-nums">{idr(netTotal)}</b>} />
-                  <MobileFields>
-                    <MobileField label="Base salary">
-                      <span className="tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.baseSalary, 0))}</span>
-                    </MobileField>
-                    <MobileField label="Allowance">
-                      <span className="tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.allowance, 0))}</span>
-                    </MobileField>
-                    <MobileField label="Deductions" wide>
-                      <span className="tabular-nums">− {idr(payroll.reduce((s, r) => s + r.social + r.unpaid, 0))}</span>
-                    </MobileField>
-                  </MobileFields>
                 </MobileItem>
               </MobileList>
-              <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
+              <table className="hidden w-full min-w-[960px] text-left text-sm lg:table">
                 <thead>
                   <tr className={th}>
                     <th className="py-3 pl-5 pr-3">Employee</th>
                     <th className="px-3 py-3 text-right">Base salary</th>
                     <th className="px-3 py-3 text-right">Allowance</th>
                     <th className="px-3 py-3 text-right">Deductions</th>
-                    <th className="py-3 pl-3 pr-5 text-right">Net pay</th>
+                    <th className="px-3 py-3 text-right">Net pay</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="py-3 pl-3 pr-5 text-right">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {payroll.map((r) => (
-                    <tr key={r.employee.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
-                      <td className="py-3 pl-5 pr-3">
-                        <span className="flex items-center gap-3">
-                          <Avatar name={r.employee.name} />
-                          <span className="leading-tight">
-                            <b className="block">{r.employee.name}</b>
-                            <span className="text-xs text-[color:var(--muted)]">{r.employee.position}</span>
+                  {payroll.map((r) => {
+                    const entry = paidMap[r.employee.id];
+                    return (
+                      <tr key={r.employee.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
+                        <td className="py-3 pl-5 pr-3">
+                          <span className="flex items-center gap-3">
+                            <Avatar name={r.employee.name} />
+                            <span className="leading-tight">
+                              <b className="block">{r.employee.name}</b>
+                              <span className="text-xs text-[color:var(--muted)]">{r.employee.position}</span>
+                            </span>
                           </span>
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">{idr(r.employee.baseSalary)}</td>
-                      <td className="px-3 py-3 text-right tabular-nums">{idr(r.employee.allowance)}</td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        <span className="block">− {idr(r.social + r.unpaid)}</span>
-                        <span className="text-xs text-[color:var(--muted)]">
-                          Social security {idr(r.social)}
-                          {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
-                        </span>
-                      </td>
-                      <td className="py-3 pl-3 pr-5 text-right font-black tabular-nums">{idr(r.net)}</td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">{idr(r.employee.baseSalary)}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{idr(r.employee.allowance)}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          <span className="block">− {idr(r.social + r.unpaid)}</span>
+                          <span className="text-xs text-[color:var(--muted)]">
+                            Social security {idr(r.social)}
+                            {r.unpaidDays > 0 ? ` · ${r.unpaidDays} unpaid day${r.unpaidDays === 1 ? "" : "s"} ${idr(r.unpaid)}` : ""}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-right font-black tabular-nums">{idr(entry?.amount ?? r.net)}</td>
+                        <td className="px-3 py-3">
+                          <Chip tone={entry ? "brown" : "orange"}>{entry ? "Paid" : "Not paid yet"}</Chip>
+                          {entry && (
+                            <span className="mt-1 block text-xs text-[color:var(--muted)]">
+                              {fmtDate(entry.date)} · {payAccountName(entry.accountId)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 pl-3 pr-5">
+                          <div className="flex justify-end">
+                            {!entry && r.net > 0 && (
+                              <button type="button" onClick={() => setPayFor([r.employee.id])} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
+                                Pay
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr className="border-t border-[color:var(--ink)]/20 bg-[color:var(--ink)]/[0.04] font-black">
@@ -758,7 +787,10 @@ export default function HrView({ data }: { data: HrData }) {
                     <td className="px-3 py-3 text-right tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.baseSalary, 0))}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{idr(payroll.reduce((s, r) => s + r.employee.allowance, 0))}</td>
                     <td className="px-3 py-3 text-right tabular-nums">− {idr(payroll.reduce((s, r) => s + r.social + r.unpaid, 0))}</td>
-                    <td className="py-3 pl-3 pr-5 text-right tabular-nums">{idr(netTotal)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{idr(netTotal)}</td>
+                    <td className="px-3 py-3" colSpan={2}>
+                      <span className="text-xs font-semibold text-[color:var(--muted)]">{idr(paidTotal)} paid</span>
+                    </td>
                   </tr>
                 </tfoot>
               </table>
@@ -776,15 +808,27 @@ export default function HrView({ data }: { data: HrData }) {
         <EmployeeModal
           key={empModal.id ?? "new"}
           employee={editing}
-          departments={data.departments}
           today={data.today}
           canSalary={canPayroll}
-          roles={(["owner", "admin", "manager", "finance", "staff"] as const).filter((r) => r !== "owner" || can("team:roles")).map((r) => ({ id: r, label: roleInfo[r].label, description: roleInfo[r].description }))}
+          roles={Object.entries(roleInfo)
+            .filter(([id]) => id !== "owner" || role === "owner")
+            .map(([id, r]) => ({ id, label: r.label, description: r.description }))}
           emailDomain={(data.employees.find((x) => x.role === "owner")?.email.split("@")[1] ?? "company.etera").replace(/\.etera$/, "")}
           canReset={can("team:manage")}
-          onResetPassword={() => editing && resetPassword(editing.id)}
+          onResetPassword={() => editing && setResetFor(editing.id)}
           onClose={() => setEmpModal(null)}
           onSubmit={saveEmployee}
+        />
+      )}
+      {resetFor && empOf(resetFor) && <ResetPasswordModal name={empOf(resetFor)!.name} email={empOf(resetFor)!.email} onClose={() => setResetFor(null)} onSubmit={(pw) => resetPassword(resetFor, pw)} />}
+      {payFor && (
+        <PayModal
+          month={data.period.label}
+          people={payFor.map((id) => ({ id, name: empOf(id)?.name ?? id, net: payroll.find((r) => r.employee.id === id)?.net ?? 0 }))}
+          accounts={data.payAccounts}
+          busy={busy}
+          onClose={() => setPayFor(null)}
+          onSubmit={paySalaries}
         />
       )}
       {leaveModal && <LeaveModal employees={activeEmps} leaves={leaves} today={data.today} annualQuota={data.annualQuota} onClose={() => setLeaveModal(false)} onSubmit={requestLeave} />}

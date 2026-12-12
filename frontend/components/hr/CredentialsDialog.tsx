@@ -33,10 +33,10 @@ export default function CredentialsDialog({ creds, onClose }: { creds: Credentia
     <Modal title={creds.kind === "created" ? "Account created" : "Password reset"} onClose={onClose}>
       <div className="grid gap-3">
         <p className="text-sm text-[color:var(--muted)]">
-          {creds.kind === "created" ? `${creds.name} can now sign in with the details below.` : `A new temporary password was made for ${creds.name}.`} <b className="text-[color:var(--ink)]">This password is shown only once.</b> Share it privately and ask them to change it in Profile → Password.
+          {creds.kind === "created" ? `${creds.name} can now sign in with the details below.` : `${creds.name}’s password was changed.`} <b className="text-[color:var(--ink)]">The password is shown only now.</b> Share it privately. They can change the password in Profile → Password, but the email can’t be changed.
         </p>
         {row("Login email", creds.email)}
-        {row("Temporary password", creds.password)}
+        {row("Password", creds.password)}
         <div className="mt-1 flex justify-end">
           <button type="button" onClick={onClose} className={btnPrimary}>
             Done

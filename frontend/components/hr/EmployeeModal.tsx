@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import Modal, { Field, btnGhost, btnPrimary, fieldCls } from "@/components/ui/Modal";
+import PasswordField, { passwordProblem } from "./PasswordField";
 import type { EmpStatus, Employee } from "./types";
 
-type RoleId = "owner" | "admin" | "manager" | "finance" | "staff";
+type RoleId = string;
 
 /** Yang dikirim ke server. Email dan ID karyawan dibuat otomatis oleh server, bukan diisi di sini. */
-export type EmployeePayload = Omit<Employee, "id" | "email" | "role"> & { role?: RoleId };
+export type EmployeePayload = Omit<Employee, "id" | "email" | "role" | "department"> & { role?: RoleId; password?: string };
 
 type Props = {
   /** kosong = karyawan baru (sekaligus membuat akun login) */
   employee?: Employee;
-  departments: string[];
   today: string;
   /** true = boleh mengisi gaji (izin hr:payroll) */
   canSalary: boolean;
@@ -20,23 +20,23 @@ type Props = {
   roles: { id: RoleId; label: string; description: string }[];
   /** nama perusahaan tanpa spasi, untuk pratinjau alamat email */
   emailDomain: string;
-  /** true = boleh mengatur ulang password akun ini */
+  /** true = boleh mengatur password akun ini */
   canReset: boolean;
   onResetPassword?: () => void;
   onClose: () => void;
   onSubmit: (payload: EmployeePayload) => void;
 };
 
-export default function EmployeeModal({ employee, departments, today, canSalary, roles, emailDomain, canReset, onResetPassword, onClose, onSubmit }: Props) {
+export default function EmployeeModal({ employee, today, canSalary, roles, emailDomain, canReset, onResetPassword, onClose, onSubmit }: Props) {
   const [name, setName] = useState(employee?.name ?? "");
   const [position, setPosition] = useState(employee?.position ?? "");
-  const [department, setDepartment] = useState(employee?.department ?? departments[0] ?? "");
   const [status, setStatus] = useState<EmpStatus>(employee?.status ?? "active");
   const [phone, setPhone] = useState(employee?.phone ?? "");
   const [joined, setJoined] = useState(employee?.joined ?? today);
   const [role, setRole] = useState<RoleId>(roles.find((r) => r.id === "staff") ? "staff" : (roles[0]?.id ?? "staff"));
   const [base, setBase] = useState(String(employee?.baseSalary ?? ""));
   const [allowance, setAllowance] = useState(String(employee?.allowance ?? ""));
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
 
   const first = name.trim().split(/\s+/)[0]?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "") || "name";
@@ -49,6 +49,10 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
     if (!name.trim()) return setError("Enter the employee’s name.");
     if (!position.trim()) return setError("Enter a job title.");
     if (!joined) return setError("Pick the join date.");
+    if (!employee) {
+      const bad = passwordProblem(password);
+      if (bad) return setError(bad);
+    }
     const b = Number(base || 0);
     const a = Number(allowance || 0);
     if (canSalary && (!Number.isFinite(b) || b < 0 || !Number.isFinite(a) || a < 0)) return setError("Salary and allowance can’t be negative.");
@@ -56,13 +60,12 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
     onSubmit({
       name: name.trim(),
       position: position.trim(),
-      department,
       status,
       phone: phone.trim(),
       joined,
       baseSalary: canSalary ? Math.round(b) : (employee?.baseSalary ?? 0),
       allowance: canSalary ? Math.round(a) : (employee?.allowance ?? 0),
-      ...(employee ? {} : { role }),
+      ...(employee ? {} : { role, password }),
     });
   }
 
@@ -78,23 +81,14 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field id="e-dept" label="Department">
-            <select id="e-dept" value={department} onChange={(e) => setDepartment(e.target.value)} className={`${fieldCls()} cursor-pointer`}>
-              {departments.map((dep) => (
-                <option key={dep} value={dep}>
-                  {dep}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field id="e-joined" label="Join date">
             <input id="e-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} disabled={!!employee} className={`${fieldCls()} disabled:opacity-60`} />
           </Field>
-          <Field id="e-status" label="Status">
+          <Field id="e-status" label="Account status" hint={status === "inactive" ? "Deactivated: this person can’t sign in." : undefined}>
             <select id="e-status" value={status} onChange={(e) => setStatus(e.target.value as EmpStatus)} className={`${fieldCls()} cursor-pointer`}>
               <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
+              <option value="inactive">Inactive (deactivate account)</option>
             </select>
           </Field>
         </div>
@@ -124,22 +118,23 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
               <p className="break-all text-sm">
                 <span className="text-[color:var(--muted)]">Email: </span>
                 <b>{employee.email}</b>
+                <span className="block text-xs text-[color:var(--muted)]">The email can’t be changed.</span>
               </p>
               <p className="text-sm">
-                <span className="text-[color:var(--muted)]">Role: </span>
-                <b className="capitalize">{employee.role ?? "no account"}</b>
-                <span className="text-[color:var(--muted)]"> · change roles in Team &amp; Roles</span>
+                <span className="text-[color:var(--muted)]">Role / division: </span>
+                <b>{roles.find((r) => r.id === employee.role)?.label ?? employee.department}</b>
+                <span className="text-[color:var(--muted)]"> · change it in Team &amp; Roles</span>
               </p>
               {canReset && employee.role && (
                 <button type="button" onClick={onResetPassword} className="w-fit rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
-                  Reset password
+                  Set a new password
                 </button>
               )}
             </>
           ) : (
             <>
-              <Field id="e-role" label="Role (what they can do in ETERA)" hint={picked?.description}>
-                <select id="e-role" value={role} onChange={(e) => setRole(e.target.value as RoleId)} className={`${fieldCls()} cursor-pointer`}>
+              <Field id="e-role" label="Role / division" hint={picked?.description}>
+                <select id="e-role" value={role} onChange={(e) => setRole(e.target.value)} className={`${fieldCls()} cursor-pointer`}>
                   {roles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.label}
@@ -147,8 +142,9 @@ export default function EmployeeModal({ employee, departments, today, canSalary,
                   ))}
                 </select>
               </Field>
+              <PasswordField id="e-password" label="Password" value={password} onChange={setPassword} hint="You choose the password. At least 8 characters, with a letter and a number. The employee can change it later in Profile." error={error && passwordProblem(password) && error === passwordProblem(password) ? error : undefined} />
               <p className="break-all text-xs text-[color:var(--muted)]">
-                Login email is made automatically: <b className="text-[color:var(--ink)]">{first}{previewId}@{emailDomain}.etera</b>. A temporary password is shown once after you save.
+                Login email is made automatically: <b className="text-[color:var(--ink)]">{first}{previewId}@{emailDomain}.etera</b>. The email can’t be changed afterwards.
               </p>
             </>
           )}

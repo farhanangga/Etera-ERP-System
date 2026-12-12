@@ -1,6 +1,7 @@
 import type { IconName } from "@/components/ui/Icon";
 
-export type Role = "owner" | "admin" | "manager" | "finance" | "staff";
+/** Id peran. Bawaan: owner, admin, hr, manager, finance, staff; Owner/Admin bisa membuat peran (divisi) baru. */
+export type Role = string;
 
 export type Permission =
   // menu / modul
@@ -29,6 +30,9 @@ export type Permission =
   | "team:roles" // hanya Owner: atur izin tiap peran dan kelola akun Owner
   | "settings:view"
   | "settings:company" // ubah data perusahaan (Owner, Admin)
+  | "tasks:view" // membuka halaman Tasks
+  | "tasks:all" // melihat dan memberi task ke semua divisi (Owner, Admin)
+  | "salary:view" // melihat status gaji sendiri
   // widget dashboard
   | "kpi:business"
   | "kpi:staff"

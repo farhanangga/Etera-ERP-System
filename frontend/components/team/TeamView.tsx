@@ -13,6 +13,7 @@ import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
 import { daysAgo, initials, relTime, roleTone, statusMeta } from "./helpers";
 import MemberModal from "./MemberModal";
+import RoleModal from "./RoleModal";
 import type { Member, MemberStatus, TeamData } from "./types";
 
 type Tab = "members" | "roles";
@@ -32,9 +33,21 @@ export default function TeamView({ data }: { data: TeamData }) {
   const [statusF, setStatusF] = useState<"all" | MemberStatus>("all");
   const [page, setPage] = useState(1);
   const [manageId, setManageId] = useState<string | null>(null);
+  const [roleModal, setRoleModal] = useState<{ id?: string } | null>(null);
   const saved: PermMap = data.permissions; // izin yang tersimpan di server
   const [perms, setPerms] = useState<PermMap>(data.permissions); // izin yang sedang diedit
   const [toast, setToast] = useState<string | null>(null);
+  const permOf = (r: Role) => perms[r] ?? saved[r] ?? [];
+  const savedOf = (r: Role) => saved[r] ?? [];
+
+  // peran baru (atau peran yang dihapus) datang dari server: samakan daftar izin yang sedang diedit tanpa membuang perubahan yang belum disimpan
+  useEffect(() => {
+    setPerms((prev) => {
+      const next: PermMap = {};
+      for (const r of data.roles) next[r] = prev[r] ?? data.permissions[r] ?? [];
+      return next;
+    });
+  }, [data.roles, data.permissions]);
 
   useEffect(() => {
     if (!toast) return;
@@ -43,7 +56,8 @@ export default function TeamView({ data }: { data: TeamData }) {
   }, [toast]);
 
   const canManage = can("team:manage");
-  const isOwnerLevel = can("team:roles"); // hanya Owner: mengatur izin tiap peran dan mengelola Owner
+  const isOwnerLevel = can("team:roles"); // Owner dan Admin: membuat peran, menunjuk ketua divisi, mengatur izin
+  const isOwner = role === "owner"; // hanya Owner yang boleh mengubah akun Owner lain
   const label = (r: Role) => data.roleInfo[r].label;
 
   /* ---------- angka ---------- */
@@ -75,7 +89,7 @@ export default function TeamView({ data }: { data: TeamData }) {
   const isSelf = (m: Member) => m.email.toLowerCase() === user.email.toLowerCase();
   function blockedFor(m: Member): string | undefined {
     if (isSelf(m)) return "This is your own account. Ask another Owner or Admin to change it.";
-    if (m.role === "owner" && !isOwnerLevel) return "Only an Owner can change another Owner.";
+    if (m.role === "owner" && !isOwner) return "Only an Owner can change another Owner.";
     if (m.role === "owner" && m.status === "active" && activeOwners.length <= 1) return "This is the only active Owner. Make someone else an Owner first.";
     return undefined;
   }
@@ -98,7 +112,7 @@ export default function TeamView({ data }: { data: TeamData }) {
     const res = await send("PATCH", `team/members/${id}`, { status });
     if (!res.ok) return setToast(res.message);
     setManageId(null);
-    setToast(`${nameOf(id)} ${status === "suspended" ? "suspended" : "reactivated"}`);
+    setToast(`${nameOf(id)} ${status === "suspended" ? "deactivated" : "reactivated"}`);
   }
   async function remove(id: string) {
     const m = members.find((x) => x.id === id);
@@ -108,11 +122,34 @@ export default function TeamView({ data }: { data: TeamData }) {
     setManageId(null);
     setToast(m?.status === "invited" ? "Invite cancelled" : `${nameOf(id)} removed`);
   }
+  async function createRole(p: { label: string; description: string; copyFrom: string; headEmail: string }) {
+    if (busy) return;
+    const res = await send("POST", "team/roles", p);
+    if (!res.ok) return setToast(res.message);
+    setRoleModal(null);
+    setToast(`Role ${p.label} created`);
+  }
+  async function updateRole(id: string, p: { label?: string; description: string; headEmail: string }) {
+    if (busy) return;
+    const res = await send("PATCH", `team/roles/${id}`, p);
+    if (!res.ok) return setToast(res.message);
+    setRoleModal(null);
+    setToast("Role updated");
+  }
+  async function deleteRole(id: string) {
+    if (busy) return;
+    const res = await send("DELETE", `team/roles/${id}`);
+    if (!res.ok) return setToast(res.message);
+    setRoleModal(null);
+    setToast("Role deleted");
+  }
+
   /* ---------- izin per peran ---------- */
-  const dirty = data.roles.some((r) => !sameSet(perms[r], saved[r]));
+  const dirty = data.roles.some((r) => !sameSet(permOf(r) ?? [], savedOf(r)));
+  const fullAccess = (r: Role) => r === "owner" || r === "admin"; // Admin selalu sama dengan Owner
   function toggle(r: Role, p: Permission) {
-    if (r === "owner" || !isOwnerLevel) return;
-    setPerms({ ...perms, [r]: perms[r].includes(p) ? perms[r].filter((x) => x !== p) : [...perms[r], p] });
+    if (fullAccess(r) || !isOwnerLevel) return;
+    setPerms({ ...perms, [r]: permOf(r).includes(p) ? permOf(r).filter((x) => x !== p) : [...permOf(r), p] });
   }
   async function savePerms() {
     if (busy) return;
@@ -142,7 +179,7 @@ export default function TeamView({ data }: { data: TeamData }) {
   }
 
   const managing = manageId ? members.find((m) => m.id === manageId) : undefined;
-  const statusChips: ["all" | MemberStatus, string][] = [["all", "All"], ["active", "Active"], ["suspended", "Suspended"]];
+  const statusChips: ["all" | MemberStatus, string][] = [["all", "All"], ["active", "Active"], ["suspended", "Deactivated"]];
   const th = "text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]";
 
   return (
@@ -153,7 +190,7 @@ export default function TeamView({ data }: { data: TeamData }) {
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Team & Roles</h1>
             <span aria-hidden className="mt-3 block h-1.5 w-14 rounded-full bg-[color:var(--accent)] text-[color:var(--on-accent)]" />
-            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Choose what each role can do and keep access under control. Accounts are created together with a new employee in HR.</p>
+            <p className="mt-3 max-w-xl text-[color:var(--muted)]">Create roles and division heads, choose what each role can do, and deactivate accounts. Accounts are created together with a new employee in HR.</p>
           </div>
           <Link href="/dashboard/hr" className={btnPrimary}>
             <Icon name="plus" className="h-4 w-4" />
@@ -167,7 +204,7 @@ export default function TeamView({ data }: { data: TeamData }) {
         {[
           { icon: "user" as const, label: "Active members", value: String(count("active")), note: `${members.length} people in total` },
           { icon: "mail" as const, label: "Employees with accounts", value: String(members.length), note: "Created from HR" },
-          { icon: "lock" as const, label: "Suspended", value: String(count("suspended")), note: "Can’t sign in" },
+          { icon: "lock" as const, label: "Deactivated", value: String(count("suspended")), note: "Can’t sign in" },
           { icon: "shield" as const, label: "Owners & admins", value: String(managers), note: "Can manage the team" },
         ].map((k, i) => (
           <Reveal key={k.label} delay={60 + i * 60} className="h-full">
@@ -318,18 +355,55 @@ export default function TeamView({ data }: { data: TeamData }) {
       {tab === "roles" && (
         <>
           <Reveal delay={200}>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-              {data.roles.map((r) => (
-                <div key={r} className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-5 shadow-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <Chip tone={roleTone[r]}>{label(r)}</Chip>
-                    <span className="text-xs font-semibold text-[color:var(--muted)]">{byRole(r)} member{byRole(r) === 1 ? "" : "s"}</span>
-                  </div>
-                  <p className="mt-3 text-sm text-[color:var(--muted)]">{data.roleInfo[r].description}</p>
-                  <p className="mt-3 text-xs font-bold">{perms[r].length} of {data.catalog.reduce((s, g) => s + g.items.length, 0)} permissions</p>
+            <section className="rounded-[24px] border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-4 shadow-sm sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-black">Roles &amp; division heads</h2>
+                  <p className="text-sm text-[color:var(--muted)]">A role groups a division or department. Job titles can differ, but people in the same role share one group and one head.</p>
                 </div>
-              ))}
-            </div>
+                {isOwnerLevel && (
+                  <button type="button" onClick={() => setRoleModal({})} className={btnPrimary}>
+                    <Icon name="plus" className="h-4 w-4" />
+                    New role
+                  </button>
+                )}
+              </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {data.roleDefs.map((r) => (
+                  <div key={r.id} className="flex flex-col rounded-[20px] border border-[color:var(--ink)]/10 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <Chip tone={roleTone[r.id]}>{r.label}</Chip>
+                      <span className="text-xs font-semibold text-[color:var(--muted)]">
+                        {byRole(r.id)} member{byRole(r.id) === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-sm text-[color:var(--muted)]">{r.description}</p>
+                    <p className="mt-3 text-xs font-bold">
+                      {permOf(r.id).length} of {data.catalog.reduce((n, g) => n + g.items.length, 0)} permissions
+                    </p>
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                      <p className="min-w-0 text-xs">
+                        {fullAccess(r.id) ? (
+                          <span className="text-[color:var(--muted)]">Full access</span>
+                        ) : r.headName ? (
+                          <>
+                            <span className="text-[color:var(--muted)]">Head: </span>
+                            <b className="break-words">{r.headName}</b>
+                          </>
+                        ) : (
+                          <span className="text-[color:var(--muted)]">No head yet</span>
+                        )}
+                      </p>
+                      {isOwnerLevel && !fullAccess(r.id) && (
+                        <button type="button" onClick={() => setRoleModal({ id: r.id })} className="shrink-0 rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           </Reveal>
 
           <Reveal delay={250}>
@@ -337,7 +411,7 @@ export default function TeamView({ data }: { data: TeamData }) {
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
                 <div>
                   <h2 className="text-lg font-black">Permissions by role</h2>
-                  <p className="text-sm text-[color:var(--muted)]">{isOwnerLevel ? "Switch a permission on or off for each role. Owner always keeps full access." : "Only an Owner can change what a role can do."}</p>
+                  <p className="text-sm text-[color:var(--muted)]">{isOwnerLevel ? "Switch a permission on or off for each role. Owner and Admin always keep full access." : "Only an Owner or Admin can change what a role can do."}</p>
                 </div>
                 {isOwnerLevel && (
                   <div className="flex gap-3">
@@ -350,12 +424,6 @@ export default function TeamView({ data }: { data: TeamData }) {
                   </div>
                 )}
               </div>
-              {isOwnerLevel && (
-                <p className="mx-4 mb-4 flex items-start gap-2 rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold sm:mx-5">
-                  <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
-                  Preview only: changes stay on this page. They don’t affect sign-in, the sidebar, or other pages until permissions are stored on your server.
-                </p>
-              )}
               <div className="overflow-x-auto border-t border-[color:var(--ink)]/10">
                 <div className="lg:hidden">
                   {data.catalog.map((g) => (
@@ -368,9 +436,9 @@ export default function TeamView({ data }: { data: TeamData }) {
                             {it.hint && <span className="block text-xs text-[color:var(--muted)]">{it.hint}</span>}
                             <div className="mt-2.5 flex flex-wrap gap-2">
                               {data.roles.map((r) => {
-                                const on = perms[r].includes(it.perm);
-                                const locked = r === "owner" || !isOwnerLevel;
-                                const changed = on !== saved[r].includes(it.perm);
+                                const on = permOf(r).includes(it.perm);
+                                const locked = fullAccess(r) || !isOwnerLevel;
+                                const changed = on !== savedOf(r).includes(it.perm);
                                 return (
                                   <button
                                     key={r}
@@ -380,7 +448,7 @@ export default function TeamView({ data }: { data: TeamData }) {
                                     aria-label={`${it.label} for ${label(r)}`}
                                     disabled={locked}
                                     onClick={() => toggle(r, it.perm)}
-                                    title={r === "owner" ? "Owner always has full access" : undefined}
+                                    title={fullAccess(r) ? "Owner and Admin always have full access" : undefined}
                                     className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors duration-200 ${
                                       on ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-white" : "border-[color:var(--ink)]/20 bg-[color:var(--surface)] text-[color:var(--muted)]"
                                     } ${changed ? "ring-4 ring-[color:var(--accent)]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[color:var(--accent)]"} ${locked && !on ? "opacity-40" : ""}`}
@@ -422,9 +490,9 @@ export default function TeamView({ data }: { data: TeamData }) {
                             {it.hint && <span className="text-xs text-[color:var(--muted)]">{it.hint}</span>}
                           </td>
                           {data.roles.map((r) => {
-                            const on = perms[r].includes(it.perm);
-                            const locked = r === "owner" || !isOwnerLevel;
-                            const changed = on !== saved[r].includes(it.perm);
+                            const on = permOf(r).includes(it.perm);
+                            const locked = fullAccess(r) || !isOwnerLevel;
+                            const changed = on !== savedOf(r).includes(it.perm);
                             return (
                               <td key={r} className="px-3 py-2.5 text-center">
                                 <button
@@ -434,7 +502,7 @@ export default function TeamView({ data }: { data: TeamData }) {
                                   aria-label={`${it.label} for ${label(r)}`}
                                   disabled={locked}
                                   onClick={() => toggle(r, it.perm)}
-                                  title={r === "owner" ? "Owner always has full access" : undefined}
+                                  title={fullAccess(r) ? "Owner and Admin always have full access" : undefined}
                                   className={`mx-auto grid h-7 w-7 place-items-center rounded-lg border transition-colors duration-200 ${
                                     on ? "border-[color:var(--ink)] bg-[color:var(--brand)] text-[color:var(--accent)]" : "border-[color:var(--ink)]/20 bg-[color:var(--surface)]"
                                   } ${changed ? "ring-4 ring-[color:var(--accent)]/40" : ""} ${locked ? "cursor-default" : "cursor-pointer hover:border-[color:var(--accent)]"} ${locked && !on ? "opacity-40" : ""}`}
@@ -463,13 +531,26 @@ export default function TeamView({ data }: { data: TeamData }) {
           roles={data.roles}
           roleInfo={data.roleInfo}
           today={data.today}
-          canAssignOwner={isOwnerLevel}
+          canAssignOwner={isOwner}
           blockedReason={blockedFor(managing)}
           onClose={() => setManageId(null)}
           onSaveRole={(r) => saveRole(managing.id, r)}
           onSuspend={() => setStatus(managing.id, "suspended")}
           onReactivate={() => setStatus(managing.id, "active")}
           onRemove={() => remove(managing.id)}
+        />
+      )}
+
+      {roleModal && (
+        <RoleModal
+          key={roleModal.id ?? "new"}
+          role={roleModal.id ? data.roleDefs.find((r) => r.id === roleModal.id) : undefined}
+          roles={data.roleDefs}
+          members={members}
+          onClose={() => setRoleModal(null)}
+          onCreate={createRole}
+          onUpdate={updateRole}
+          onDelete={deleteRole}
         />
       )}
 
