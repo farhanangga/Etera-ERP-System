@@ -2,7 +2,7 @@
    (team/page.tsx); tipe datanya ada di src/types/dashboard/. */
 import type { PermGroup, TeamData } from "../../types/dashboard/team";
 import { config } from "./config";
-import { TODAY, members } from "../../store";
+import { TODAY, members, roles } from "../../store";
 
 /* =====================================================================
    DATA HALAMAN TEAM & ROLES (statis) — atur semuanya di sini.
@@ -84,6 +84,14 @@ export const catalog: PermGroup[] = [
   },
   { group: "Reports", items: [{ perm: "reports:view", label: "Open Reports" }] },
   {
+    group: "Tasks & salary",
+    items: [
+      { perm: "tasks:view", label: "Open Tasks", hint: "Everyone sees their own tasks. Division heads also see and assign tasks for their division" },
+      { perm: "tasks:all", label: "See and assign tasks in every division", hint: "Owner and Admin" },
+      { perm: "salary:view", label: "See own salary status", hint: "Whether this month’s salary has been sent" },
+    ],
+  },
+  {
     group: "Team & settings",
     items: [
       { perm: "team:manage", label: "Manage members", hint: "Invite, change roles, suspend, remove" },
@@ -99,7 +107,8 @@ export default function build(): TeamData {
   return {
     today: TODAY,
     pageSize: 50,
-    roles: ["owner", "admin", "manager", "finance", "staff"],
+    roles: roles.map((r) => r.id),
+    roleDefs: roles.map((r) => ({ ...r, headName: r.headEmail ? members.find((m) => m.email.toLowerCase() === r.headEmail!.toLowerCase())?.name : undefined, members: members.filter((m) => m.role === r.id && m.status !== "invited").length })),
     roleInfo: config.roleInfo,
     permissions: config.permissions,
     catalog,

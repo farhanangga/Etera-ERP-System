@@ -5,7 +5,8 @@ import { TODAY } from "../../store/clock";
 import { PAYROLL_RULES } from "../../store/payroll";
 import { addDays, isWeekend } from "../../store/util";
 import { payrollPaid } from "../../store/payrollState";
-import { memberStore } from "../../store";
+import { accounts, memberStore, permissions, roles } from "../../store";
+import { currentActor } from "../../store/context";
 
 /** Cuti yang sedang berlangsung (disetujui) untuk karyawan pada tanggal tertentu */
 const onLeave = (empId: string, date: string, leaves: LeaveRequest[]) =>
@@ -61,6 +62,10 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const PERIOD = TODAY.slice(0, 7); // bulan gaji = bulan berjalan
 
 export default function build(): HrData {
+  // gaji hanya dikirim ke peran yang punya izin hr:payroll (mis. HR tanpa izin itu tidak menerima angka gaji sama sekali)
+  const actor = currentActor();
+  const seesPay = !!actor && (permissions[actor.role]?.includes("hr:payroll") ?? false);
+  const hide = <T extends { baseSalary: number; allowance: number }>(e: T): T => (seesPay ? e : { ...e, baseSalary: 0, allowance: 0 });
   return {
     today: TODAY,
     pageSize: 50,
@@ -69,10 +74,13 @@ export default function build(): HrData {
     workingDays: PAYROLL_RULES.workingDays,
     socialRate: PAYROLL_RULES.socialRate,
     period: { month: PERIOD, label: `${MONTHS[Number(PERIOD.slice(5)) - 1]} ${PERIOD.slice(0, 4)}` },
-    payrollPaid: payrollPaid[PERIOD] ? { date: payrollPaid[PERIOD]!.date, by: payrollPaid[PERIOD]!.by } : null,
-    departments: ["Management", "Operations", "Sales", "Finance", "Warehouse", "Store"],
+    // status gaji bulan ini per karyawan (id karyawan -> pembayaran); karyawan yang belum ada di sini belum dibayar
+    payrollPaid: seesPay ? (payrollPaid[PERIOD] ?? {}) : {},
+    payAccounts: accounts.map((a) => ({ id: a.id, name: a.name, type: a.type })),
+    // departemen = peran (divisi) + departemen lama yang masih dipakai karyawan
+    departments: [...new Set([...roles.map((r) => r.label), ...employees.map((e) => e.department)])],
     // peran akun tiap karyawan (dari data tim); employees di sini bukan salinan master
-    employees: employees.map((e) => ({ ...e, role: memberStore.find((m) => m.email.toLowerCase() === e.email.toLowerCase())?.role })),
+    employees: employees.map((e) => ({ ...hide(e), role: memberStore.find((m) => m.email.toLowerCase() === e.email.toLowerCase())?.role })),
     leaves,
     attendance: buildAttendance(),
   };

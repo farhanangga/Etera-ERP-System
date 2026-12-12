@@ -11,7 +11,7 @@
    - Low stock items      produk dengan stok <= batas minimum (termasuk yang habis) */
 import type { DashboardData } from "../../types/dashboard/shell";
 import type { ActivityModule } from "../../types/dashboard/settings";
-import { TODAY, TRANSFER, billedPoRows, bookedRows, company, customerOf, invoices, ledger, members, orderRows, productOf, products, stockOf, txns } from "../../store";
+import { TODAY, TRANSFER, billedPoRows, bookedRows, company, customerOf, invoices, ledger, members, orderRows, productOf, products, roles, stockOf, txns } from "../../store";
 import { getEvents, relTime } from "../../store/events";
 import { currentActor } from "../../store/context";
 import { addDays, daysBetween, weekday } from "../../store/util";
@@ -100,8 +100,8 @@ export default function build(): DashboardData {
   const top = [...sold.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   /* ---------- tim ---------- */
-  const roleLabel = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
-  const roleOrder = ["owner", "admin", "manager", "finance", "staff"] as const;
+  const roleLabel = (r: string) => roles.find((x) => x.id === r)?.label ?? r.charAt(0).toUpperCase() + r.slice(1);
+  const roleOrder = roles.map((r) => r.id);
 
   const kSales = change(salesNow, sum(salesPrev, (r) => r.net));
   const kPurch = change(purchNow, purchPrev);
@@ -190,13 +190,10 @@ export default function build(): DashboardData {
       const area = areaOf[e.module];
       return { who: e.who.split(" ")[0]!, text: e.text, time: relTime(e.at), areas: [...(area ? [area] : []), ...(e.who === MINE ? ["mine"] : [])] };
     }),
-    activityAreas: {
-      owner: ["sales", "finance", "inventory", "team"],
-      admin: ["sales", "finance", "inventory", "team"],
-      manager: ["sales", "inventory"],
-      finance: ["finance"],
-      staff: ["mine"],
-    },
+    // peran yang dibuat Owner/Admin hanya melihat aktivitasnya sendiri, kecuali yang ada di daftar ini
+    activityAreas: Object.fromEntries(
+      roles.map((r) => [r.id, ({ owner: ["sales", "finance", "inventory", "team"], admin: ["sales", "finance", "inventory", "team"], hr: ["team", "mine"], manager: ["sales", "inventory"], finance: ["finance"] } as Record<string, string[]>)[r.id] ?? ["mine"]]),
+    ),
 
     tasks,
   };

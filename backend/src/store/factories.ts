@@ -32,16 +32,20 @@ import { seedEmployees, seedLeaves } from "./seed/hr";
 import { clonePermissions } from "../data/dashboard/defaultPermissions";
 import { generateHistory, HISTORY_START, type People } from "./generate";
 import { applyVolume, VOLUME } from "./scale";
-import { payrollTotal } from "./payroll";
+import { payrollOf, payrollTotal } from "./payroll";
 import { addDays, monthsBetween, rng } from "./util";
 import { TODAY } from "./clock";
 import { employeeEmail, employeeId, mainEmail } from "./identity";
 import { passwords } from "./credentials";
+import type { Task } from "../types/dashboard/tasks";
+import type { RoleDef } from "../types/dashboard/team";
+import type { PayrollPaid } from "./payrollState";
+import { baseRoles } from "./roles";
 
 export type Allocation = { productId: string; warehouseId: string; qty: number };
 export type ManualMovement = Movement & { at?: string };
 export type ExtraEvent = { at: string; who: string; text: string; module: "inventory" | "sales" | "purchasing" | "finance" | "hr" | "team" | "settings" | "account" };
-export type PayrollPaid = Record<string, { date: string; by: string; amount: number }>;
+export type { PayrollPaid } from "./payrollState";
 
 /** Semua data milik satu perusahaan. Koleksi di sini adalah MASTER; yang turunan dihitung rebuild(). */
 export type Workspace = {
@@ -70,6 +74,9 @@ export type Workspace = {
   employees: Employee[];
   leaves: LeaveRequest[];
   members: Member[];
+  /** peran (divisi) beserta ketua divisinya */
+  roles: RoleDef[];
+  tasks: Task[];
   permissions: Record<Role, Permission[]>;
 };
 
@@ -145,7 +152,9 @@ const base = (id: string, slug: string, company: CompanySettings, lists: Pick<Wo
   slug,
   company,
   ...lists,
-  payrollPaid: {},
+  payrollPaid: {} as PayrollPaid,
+  roles: baseRoles(),
+  tasks: [] as Task[],
   allocations: new Map(),
   stamps: new Map(),
   extraEvents: [],
@@ -153,7 +162,81 @@ const base = (id: string, slug: string, company: CompanySettings, lists: Pick<Wo
 });
 
 /* ---------- 1. Toko Rina: kopi & teh, data contoh lengkap ---------- */
-const TOKO_ROLES: Record<string, Role> = { "Rina Pratama": "owner", "Budi Santoso": "admin", "Dewi Anggraini": "manager", "Dedi Kurniawan": "finance" };
+const TOKO_ROLES: Record<string, Role> = {
+  "Rina Pratama": "owner",
+  "Budi Santoso": "admin",
+  "Dewi Anggraini": "manager",
+  "Dedi Kurniawan": "finance",
+  // dua divisi contoh yang dibuat Owner/Admin: jabatan beda-beda, peran (divisi) sama
+  "Maya Puspita": "sales",
+  "Yoga Pratama": "sales",
+  "Sari Wulandari": "warehouse",
+  "Agus Setiawan": "warehouse",
+  "Rizky Ramadhan": "warehouse",
+  "Fajar Nugroho": "warehouse",
+};
+
+/** Divisi contoh Toko Rina: dua peran baru (izin awalnya salinan Staff) dan ketua tiap divisi */
+function tokoRoles(members: Member[], perms: Record<Role, Permission[]>): RoleDef[] {
+  const email = (name: string) => members.find((m) => m.name === name)?.email;
+  const roles = baseRoles();
+  const head = (id: string, name: string) => {
+    const r = roles.find((x) => x.id === id);
+    if (r) r.headEmail = email(name);
+  };
+  roles.push(
+    { id: "sales", label: "Sales", description: "Win customers and keep orders coming in.", builtin: false },
+    { id: "warehouse", label: "Warehouse", description: "Receive, store, and ship goods.", builtin: false },
+  );
+  perms.sales = [...(perms.staff ?? []), "sales:payment", "sales:all"];
+  perms.warehouse = [...(perms.staff ?? []), "purchasing:view", "purchasing:receive"];
+  head("manager", "Dewi Anggraini");
+  head("finance", "Dedi Kurniawan");
+  head("staff", "Lina Marlina");
+  head("sales", "Maya Puspita");
+  head("warehouse", "Sari Wulandari");
+  return roles;
+}
+
+/** Task contoh: tiap ketua divisi memberi tugas ke stafnya, Owner/Admin ke ketua divisi */
+function tokoTasks(employees: Employee[], members: Member[]): Task[] {
+  const m = (name: string) => members.find((x) => x.name === name)!;
+  const mk = (n: number, to: string, by: string, title: string, description: string, priority: Task["priority"], dueIn: number, progress: number, note?: string): Task => {
+    const status: Task["status"] = progress >= 100 ? "done" : progress > 0 ? "in_progress" : "todo";
+    const created = addDays(TODAY, -Math.min(10, Math.max(3, 14 - dueIn)));
+    return {
+      id: `tk-seed-${n}`,
+      title,
+      description,
+      assigneeEmail: m(to).email,
+      assignedByEmail: m(by).email,
+      assignedByName: by,
+      priority,
+      due: addDays(TODAY, dueIn),
+      status,
+      progress,
+      createdOn: created,
+      updatedOn: progress > 0 ? addDays(TODAY, -1) : created,
+      ...(status === "done" ? { completedOn: addDays(TODAY, -1) } : {}),
+      updates: progress > 0 ? [{ at: `${addDays(TODAY, -1)}T16:20:00+07:00`, by: to, text: note ?? "Update from the team.", progress, status }] : [],
+    };
+  };
+  void employees;
+  return [
+    mk(1, "Maya Puspita", "Budi Santoso", "Close the December wholesale deals", "Follow up the 6 open quotations and confirm the orders before the year-end freeze.", "high", 5, 60, "4 of 6 quotations confirmed, waiting on two."),
+    mk(2, "Yoga Pratama", "Maya Puspita", "Call 15 lapsed customers", "Customers with no order in 90 days. Offer the new tea bundle.", "normal", 4, 40, "6 calls done, 3 orders promised."),
+    mk(3, "Maya Puspita", "Maya Puspita", "Update the price list for 2027", "Share the draft with Finance for review.", "normal", 12, 0),
+    mk(4, "Yoga Pratama", "Maya Puspita", "Visit the three cafe accounts in Dago", "Check shelf stock and take reorders.", "low", -2, 30, "Visited one cafe, two left."),
+    mk(5, "Agus Setiawan", "Sari Wulandari", "Stock count: coffee shelf A–C", "Count and record in Inventory › Stock count.", "high", 2, 75, "Shelf A and B done."),
+    mk(6, "Rizky Ramadhan", "Sari Wulandari", "Deliver the Kawan Cafe order", "Order SO-1042, sign the delivery note.", "high", -1, 100, "Delivered and signed."),
+    mk(7, "Agus Setiawan", "Sari Wulandari", "Tidy the receiving area", "Re-label the pallets before the next delivery.", "low", 7, 0),
+    mk(8, "Sari Wulandari", "Rina Pratama", "Reorder plan for the holiday season", "Work out reorder quantities for the top 10 products.", "high", 6, 20, "Pulled last year’s numbers."),
+    mk(9, "Lina Marlina", "Budi Santoso", "Prepare the store for the end-of-year sale", "Display, price tags, and the new QRIS sign.", "normal", 9, 10),
+    mk(10, "Nia Kurniasih", "Lina Marlina", "Refresh the drinks menu board", "Add the two seasonal drinks.", "normal", 3, 50, "Draft ready, needs approval."),
+    mk(11, "Dedi Kurniawan", "Rina Pratama", "Reconcile bank statements for November", "Match the bank statement with the Finance transactions.", "high", 4, 45, "Matched the first two weeks."),
+    mk(12, "Dewi Anggraini", "Rina Pratama", "Supplier price review", "Compare the three coffee suppliers on price and lead time.", "normal", 10, 15),
+  ];
+}
 
 export function demoWorkspace(): Workspace {
   applyVolume(); // skala usaha, lihat scale.ts
@@ -164,6 +247,8 @@ export function demoWorkspace(): Workspace {
     seedEmployees.map((e) => ({ key: e.id, name: e.name, position: e.position, department: e.department, role: TOKO_ROLES[e.name] ?? "staff", joined: e.joined, baseSalary: e.baseSalary, allowance: e.allowance, phone: e.phone, status: e.status, ...(e.name === "Rina Pratama" ? { main: true } : {}) })),
   );
   const { employees, members, idOf } = people;
+  const permissions = clonePermissions();
+  const demoOrg = { roles: tokoRoles(members, permissions), tasks: tokoTasks(employees, members), permissions };
   const leaves = seedLeaves.map((l) => ({ ...l, employeeId: idOf.get(l.employeeId)! }));
   const supplierProducts = supplierProductsOf(products, seedPur.orders, { Coffee: "s1", Tea: "s2", Sweeteners: "s3", Honey: "s4", Snacks: "s6" }, "s1");
   const company = defaultCompany("Toko Rina", { address: "Jl. Braga No. 21, Bandung, Jawa Barat 40111", phone: "022-1234-5678", email: "hello@tokorina.id", industry: "Food & Beverage" });
@@ -198,6 +283,15 @@ export function demoWorkspace(): Workspace {
     employees,
     leaves,
     members,
+    ...demoOrg,
+    // gaji bulan ini: pimpinan sudah dibayar, sisanya belum (contoh status "terkirim / belum")
+    payrollPaid: {
+      [TODAY.slice(0, 7)]: Object.fromEntries(
+        employees
+          .filter((e) => ["Rina Pratama", "Budi Santoso", "Dewi Anggraini", "Dedi Kurniawan"].includes(e.name))
+          .map((e) => [e.id, { date: addDays(TODAY, -2), by: "Rina Pratama", amount: payrollOf(e, TODAY.slice(0, 7), leaves).net, accountId: "a2" }]),
+      ),
+    } as PayrollPaid,
   };
 }
 

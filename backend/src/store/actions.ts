@@ -15,15 +15,19 @@ import type { PoStatus, PurchaseOrder, Receipt, Supplier, SupplierPayment } from
 import type { Txn } from "../types/dashboard/finance";
 import type { MovementType, Product } from "../types/dashboard/inventory";
 import type { Employee, EmpStatus, LeaveRequest, LeaveType } from "../types/dashboard/hr";
-import type { Member, MemberStatus } from "../types/dashboard/team";
+import type { Member, MemberStatus, RoleDef } from "../types/dashboard/team";
+import type { Task, TaskStatus } from "../types/dashboard/tasks";
 import type { Permission, Role } from "../types/dashboard/shell";
 import { config } from "../data/dashboard/config";
 import { catalog } from "../data/dashboard/team";
+import { syncAdmin } from "../data/dashboard/defaultPermissions";
 import { THEMES } from "../data/dashboard/settingsTheme";
 import seedFin from "./seed/finance";
 import { isBooked, isOpenBill } from "./calc";
 import { nowIso, nowTime } from "./clock";
-import { payrollTotal } from "./payroll";
+import { payrollOf } from "./payroll";
+import { roleIdOf } from "./roles";
+import { assignableFor, canManageTask, canSeeTask, canUpdateProgress } from "./taskAccess";
 import { addDays, prettyStamp, weekdaysBetween } from "./util";
 import { passwords } from "./credentials";
 import { forgetThemeOf, setThemeOf } from "./accountTheme";
@@ -52,18 +56,21 @@ import {
   orderRows,
   orders,
   payrollPaid,
+  permissions,
   poRows,
   productOf,
   products,
   purchaseOrders,
   receipts,
   rebuild,
+  roles,
   salesPayments,
   stamps,
   stockOf,
   supplierOf,
   suppliers,
   supplierPayments,
+  tasks,
   warehouses,
   type Allocation,
   type ExtraEvent,
@@ -485,16 +492,17 @@ export function adjustStock(actor: Actor, b: Record<string, unknown>) {
 /* =====================================================================
    HR
    ===================================================================== */
-const DEPARTMENTS = ["Management", "Operations", "Sales", "Finance", "Warehouse", "Store"];
+const passwordProblem = (pw: unknown) =>
+  typeof pw !== "string" || pw.length < 8 || pw.length > 100 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw) ? "The password needs at least 8 characters, with a letter and a number." : undefined;
 
-/** Masukan data karyawan (tanpa email: email akun dibuat otomatis dari nama dan ID karyawan) */
-function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Employee): Result<Omit<Employee, "id" | "email" | "role">> {
+/** Masukan data karyawan (tanpa email dan departemen: email akun dibuat otomatis dari nama dan ID karyawan,
+    departemen mengikuti peran/divisi akunnya) */
+function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Employee): Result<Omit<Employee, "id" | "email" | "role" | "department">> {
   const name = text(b.name, 80);
   const position = text(b.position, 80);
   if (!name) return fail(400, "Enter the employee’s name.");
   if (!position) return fail(400, "Enter a job title.");
   if (!isDate(b.joined)) return fail(400, "Pick the join date.");
-  if (!DEPARTMENTS.includes(text(b.department, 40))) return fail(400, "Choose a department.");
   const status = (b.status ?? "active") as EmpStatus;
   if (status !== "active" && status !== "inactive") return fail(400, "Choose a status.");
   const phone = text(b.phone, 30);
@@ -508,17 +516,21 @@ function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Emplo
     baseSalary = b.baseSalary;
     allowance = b.allowance;
   }
-  return ok({ name, position, department: text(b.department, 40), status, phone, joined: b.joined, baseSalary, allowance });
+  return ok({ name, position, status, phone, joined: b.joined, baseSalary, allowance });
 }
 
 /** Tambah karyawan SEKALIGUS membuat akun login-nya.
     ID karyawan = DDMMYY tanggal bergabung + nomor urut; email = <nama depan><ID>@<perusahaan>.etera.
-    Password sementara dibuat otomatis dan HANYA ditampilkan sekali ke yang menambahkan. */
+    PASSWORD DITENTUKAN oleh Owner/Admin yang menambahkan (minimal 8 karakter, ada huruf dan angka).
+    Setelah itu pemilik akun bisa menggantinya sendiri di Profile; email tidak bisa diubah. */
 export function createEmployee(actor: Actor, b: Record<string, unknown>): Result<{ employee: Employee; account: { email: string; password: string; role: Role } }> {
   if (!can(actor, "team:manage")) return fail(403, "You need the “manage team” permission to create an account for a new employee.");
-  const role = b.role as Role;
-  if (!ROLES.includes(role)) return fail(400, "Choose the role for this employee’s account.");
-  if (role === "owner" && !can(actor, "team:roles")) return fail(403, "Only an Owner can give someone the Owner role.");
+  const roleId = text(b.role, 30);
+  const def = roles.find((r) => r.id === roleId);
+  if (!def) return fail(400, "Choose the role for this employee’s account.");
+  if (roleId === "owner" && actor.role !== "owner") return fail(403, "Only an Owner can give someone the Owner role.");
+  const problem = passwordProblem(b.password);
+  if (problem) return fail(400, problem);
   const c = cleanEmployee(actor, b);
   if (!c.ok) return c;
 
@@ -526,16 +538,16 @@ export function createEmployee(actor: Actor, b: Record<string, unknown>): Result
   const email = employeeEmail(c.data.name, id, slug);
   if (findMemberAnywhere(email) || employees.some((e) => e.email === email)) return fail(409, "An account with this email already exists.");
 
-  const emp: Employee = { id, email, ...c.data };
+  const emp: Employee = { id, email, department: def.label, ...c.data };
   employees.unshift(emp);
   const n = Math.max(0, ...memberStore.map((m) => parseInt(m.id.replace(/\D/g, ""), 10) || 0)) + 1;
-  const member: Member = { id: `m${n}`, name: emp.name, email, role, status: emp.status === "active" ? "active" : "suspended" };
+  const member: Member = { id: `m${n}`, name: emp.name, email, role: roleId, status: emp.status === "active" ? "active" : "suspended" };
   memberStore.push(member);
-  const password = tempPassword();
+  const password = b.password as string;
   passwords[email] = password;
-  log(actor.name, `added employee ${emp.name} with a ${role} account`, "hr");
+  log(actor.name, `added employee ${emp.name} with a ${def.label} account`, "hr");
   rebuild();
-  return ok({ employee: emp, account: { email, password, role } });
+  return ok({ employee: emp, account: { email, password, role: roleId } });
 }
 
 export function updateEmployee(actor: Actor, id: string, b: Record<string, unknown>): Result<Employee> {
@@ -544,7 +556,7 @@ export function updateEmployee(actor: Actor, id: string, b: Record<string, unkno
   const c = cleanEmployee(actor, b, emp);
   if (!c.ok) return c;
   const member = memberStore.find((m) => m.email.toLowerCase() === emp.email.toLowerCase());
-  // karyawan nonaktif = akunnya ikut ditangguhkan (tidak bisa login); aktif lagi = akun aktif lagi
+  // karyawan nonaktif = akunnya ikut dinonaktifkan (tidak bisa login); aktif lagi = akun aktif lagi
   if (member && c.data.status !== emp.status) {
     if (isSelf(actor, member)) return fail(403, "You can’t deactivate your own account.");
     if (c.data.status === "inactive") {
@@ -552,21 +564,29 @@ export function updateEmployee(actor: Actor, id: string, b: Record<string, unkno
       if (why) return fail(403, why);
     }
     member.status = c.data.status === "active" ? "active" : "suspended";
+    log(actor.name, `${member.status === "active" ? "reactivated" : "deactivated"} the account of ${member.name || member.email}`, "team");
   }
-  Object.assign(emp, c.data); // email dan ID tidak berubah
+  Object.assign(emp, c.data); // email, ID, dan departemen tidak berubah dari sini
   rebuild();
   return ok(emp);
 }
 
-/** Buat password sementara baru untuk akun karyawan (mis. lupa password). Ditampilkan sekali. */
-export function resetEmployeePassword(actor: Actor, id: string): Result<{ email: string; password: string }> {
+/** Atur ulang password akun karyawan (mis. lupa password). Owner/Admin menentukan password barunya;
+    bila tidak diisi, dibuatkan password sementara. Ditampilkan sekali. */
+export function resetEmployeePassword(actor: Actor, id: string, b: Record<string, unknown> = {}): Result<{ email: string; password: string }> {
   if (!can(actor, "team:manage")) return fail(403, "You need the “manage team” permission to reset a password.");
   const emp = employees.find((e) => e.id === id);
   const member = emp && memberStore.find((m) => m.email.toLowerCase() === emp.email.toLowerCase());
   if (!emp || !member) return fail(404, "This employee has no account.");
   const why = blockedFor(actor, member);
   if (why) return fail(403, why.startsWith("This is your own") ? "Use Profile → Password to change your own password." : why);
-  const password = tempPassword();
+  let password: string;
+  if (b.password === undefined || b.password === "") password = tempPassword();
+  else {
+    const problem = passwordProblem(b.password);
+    if (problem) return fail(400, problem);
+    password = b.password as string;
+  }
   passwords[member.email.toLowerCase()] = password;
   log(actor.name, `reset the password of ${emp.name}`, "team");
   return ok({ email: member.email, password });
@@ -609,28 +629,56 @@ export function decideLeave(actor: Actor, id: string, status: unknown): Result<L
   return ok(leave);
 }
 
-/** Tandai payroll bulan ini lunas. Otomatis mencatat uang keluar "Salaries" di Finance. */
-export function payPayroll(actor: Actor): Result<{ month: string; amount: number }> {
+/** Bayar gaji bulan ini untuk satu, beberapa, atau semua karyawan ("all").
+    Tiap gaji yang dibayar otomatis menjadi uang keluar "Salaries" di Finance (rekening yang dipilih), dan
+    karyawan itu langsung melihat status "Paid" di halaman My Salary. */
+export function payEmployees(actor: Actor, b: Record<string, unknown>): Result<{ month: string; count: number; amount: number }> {
   const month = TODAY.slice(0, 7);
-  if (payrollPaid[month]) return fail(409, `${monthLabel(month)} payroll is already paid.`);
-  const { net } = payrollTotal(month);
-  if (net <= 0) return fail(409, "There is nothing to pay.");
-  payrollPaid[month] = { date: TODAY, by: actor.name, amount: net };
-  log(actor.name, `paid ${monthLabel(month)} payroll (${rp(net)})`, "hr");
+  const accountId = text(b.accountId, 20);
+  if (!accounts.some((a) => a.id === accountId)) return fail(400, "Choose the account the salary is paid from.");
+
+  const ids: string[] = b.employeeIds === "all" ? employees.filter((e) => e.status === "active").map((e) => e.id) : Array.isArray(b.employeeIds) ? [...new Set((b.employeeIds as unknown[]).filter((x): x is string => typeof x === "string"))] : [];
+  if (ids.length === 0) return fail(400, "Choose who to pay.");
+
+  const done = payrollPaid[month] ?? {};
+  const todo: { emp: Employee; net: number }[] = [];
+  for (const id of ids) {
+    const emp = employees.find((e) => e.id === id);
+    if (!emp) return fail(404, "Employee not found.");
+    if (emp.status !== "active") return fail(409, `${emp.name} is inactive.`);
+    if (done[id]) {
+      if (ids.length === 1) return fail(409, `${emp.name}’s ${monthLabel(month)} salary is already paid.`);
+      continue;
+    }
+    const { net } = payrollOf(emp, month);
+    if (net <= 0) {
+      if (ids.length === 1) return fail(409, `${emp.name} has no salary to pay. Set it in the employee’s details first.`);
+      continue;
+    }
+    todo.push({ emp, net });
+  }
+  if (todo.length === 0) return fail(409, "Everyone selected is already paid, or has no salary to pay.");
+
+  const bucket = (payrollPaid[month] ??= {});
+  for (const { emp, net } of todo) bucket[emp.id] = { date: TODAY, by: actor.name, amount: net, accountId };
+  const amount = todo.reduce((s, x) => s + x.net, 0);
+  log(actor.name, todo.length === 1 ? `paid ${todo[0]!.emp.name}’s ${monthLabel(month)} salary (${rp(amount)})` : `paid ${todo.length} salaries for ${monthLabel(month)} (${rp(amount)})`, "hr");
   rebuild();
-  return ok({ month, amount: net });
+  return ok({ month, count: todo.length, amount });
 }
 
 /* =====================================================================
    TEAM & ROLES
+   Peran = divisi. Bawaan: Owner, Admin, HR, Manager, Finance, Staff. Owner/Admin membuat peran baru,
+   menunjuk ketua divisinya, dan menonaktifkan akun. Admin punya akses yang sama dengan Owner.
    ===================================================================== */
-const ROLES: Role[] = ["owner", "admin", "manager", "finance", "staff"];
 const isSelf = (actor: Actor, m: Member) => m.email.toLowerCase() === actor.email.toLowerCase();
+const roleLabelOf = (id: string) => roles.find((r) => r.id === id)?.label ?? id;
 
 /** Aturan siapa boleh mengubah siapa (sama dengan TeamView) */
 function blockedFor(actor: Actor, m: Member): string | undefined {
   if (isSelf(actor, m)) return "This is your own account. Ask another Owner or Admin to change it.";
-  if (m.role === "owner" && !can(actor, "team:roles")) return "Only an Owner can change another Owner.";
+  if (m.role === "owner" && actor.role !== "owner") return "Only an Owner can change another Owner.";
   const activeOwners = memberStore.filter((x) => x.role === "owner" && x.status === "active");
   if (m.role === "owner" && m.status === "active" && activeOwners.length <= 1) return "This is the only active Owner. Make someone else an Owner first.";
   return undefined;
@@ -643,18 +691,24 @@ export function changeMember(actor: Actor, id: string, b: Record<string, unknown
   if (why) return fail(403, why);
 
   if (b.role !== undefined) {
-    const role = b.role as Role;
-    if (!ROLES.includes(role)) return fail(400, "Choose a role.");
-    if (role === "owner" && !can(actor, "team:roles")) return fail(403, "Only an Owner can make someone an Owner.");
-    m.role = role;
-    log(actor.name, `changed the role of ${m.name || m.email} to ${role}`, "team");
+    const roleId = text(b.role, 30);
+    if (!roles.some((r) => r.id === roleId)) return fail(400, "Choose a role.");
+    if (roleId === "owner" && actor.role !== "owner") return fail(403, "Only an Owner can make someone an Owner.");
+    if (roleId !== m.role) {
+      m.role = roleId; // jabatan ketua divisi lama dilepas otomatis oleh rebuild()
+      const emp = employees.find((e) => e.email.toLowerCase() === m.email.toLowerCase());
+      if (emp) emp.department = roleLabelOf(roleId);
+      log(actor.name, `changed the role of ${m.name || m.email} to ${roleLabelOf(roleId)}`, "team");
+    }
   }
   if (b.status !== undefined) {
     const status = b.status as MemberStatus;
-    if (status !== "active" && status !== "suspended") return fail(400, "Choose active or suspended.");
-    if (m.status === "invited") return fail(409, "An invited member can’t be suspended. Cancel the invite instead.");
+    if (status !== "active" && status !== "suspended") return fail(400, "Choose active or deactivated.");
+    if (m.status === "invited") return fail(409, "An invited member can’t be deactivated. Cancel the invite instead.");
     m.status = status;
-    log(actor.name, `${status === "suspended" ? "suspended" : "reactivated"} ${m.name || m.email}`, "team");
+    const emp = employees.find((e) => e.email.toLowerCase() === m.email.toLowerCase());
+    if (emp) emp.status = status === "active" ? "active" : "inactive"; // akun dan data karyawan selalu sejalan
+    log(actor.name, `${status === "suspended" ? "deactivated" : "reactivated"} the account of ${m.name || m.email}`, "team");
   }
   rebuild();
   return ok(m);
@@ -680,19 +734,215 @@ export function removeMember(actor: Actor, id: string): Result<{ id: string }> {
 export function savePermissions(actor: Actor, b: Record<string, unknown>) {
   const input = b.permissions as Record<string, unknown> | undefined;
   if (!input || typeof input !== "object") return fail(400, "Send the permissions for every role.");
-  const known = new Set<string>([...catalog.flatMap((g) => g.items.map((i) => i.perm as string)), ...ROLES.flatMap((r) => config.permissions[r] as string[])]);
-  const next = {} as Record<Role, Permission[]>;
-  for (const r of ROLES) {
-    const list = input[r];
-    if (!Array.isArray(list) || list.some((p) => typeof p !== "string" || !known.has(p))) return fail(400, `The permissions for ${r} are not valid.`);
-    next[r] = [...new Set(list as Permission[])];
+  const known = new Set<string>([...catalog.flatMap((g) => g.items.map((i) => i.perm as string)), ...roles.flatMap((r) => (permissions[r.id] ?? []) as string[])]);
+  const next: Record<Role, Permission[]> = {};
+  for (const r of roles) {
+    if (r.id === "owner" || r.id === "admin") continue; // Owner dan Admin selalu punya akses penuh
+    const list = input[r.id];
+    if (!Array.isArray(list) || list.some((p) => typeof p !== "string" || !known.has(p))) return fail(400, `The permissions for ${r.label} are not valid.`);
+    next[r.id] = [...new Set(list as Permission[])];
   }
-  // peran Owner tidak bisa diubah (supaya tidak ada yang terkunci dari aplikasi)
-  next.owner = [...config.permissions.owner];
-  for (const r of ROLES) config.permissions[r] = next[r];
+  for (const [id, list] of Object.entries(next)) permissions[id] = list;
+  syncAdmin(permissions); // Admin = Owner
   log(actor.name, "updated role permissions", "team");
   rebuild();
-  return ok({ permissions: config.permissions });
+  return ok({ permissions });
+}
+
+/** Buat peran (divisi) baru. Izin awalnya salinan peran lain (mis. Staff) dan bisa diubah di tabel izin.
+    Ketua divisi boleh langsung dipilih: dia dipindahkan ke peran baru ini. */
+export function createRole(actor: Actor, b: Record<string, unknown>): Result<RoleDef> {
+  const label = text(b.label, 30).replace(/\s+/g, " ");
+  if (label.length < 2) return fail(400, "Enter a name for the role.");
+  const id = roleIdOf(label);
+  if (id.length < 2) return fail(400, "The role name needs at least 2 letters or numbers.");
+  if (roles.some((r) => r.id === id || r.label.toLowerCase() === label.toLowerCase())) return fail(409, `A role named “${label}” already exists.`);
+  const copyFrom = text(b.copyFrom, 30) || "staff";
+  if (copyFrom === "owner" || copyFrom === "admin" || !roles.some((r) => r.id === copyFrom)) return fail(400, "Choose which role’s permissions the new role starts from.");
+
+  let head: Member | undefined;
+  const headEmail = text(b.headEmail, 120);
+  if (headEmail) {
+    head = memberStore.find((m) => m.email.toLowerCase() === headEmail.toLowerCase());
+    if (!head || head.status !== "active") return fail(400, "Choose an active employee as the division head.");
+    if (head.role === "owner" || head.role === "admin") return fail(409, "Owner and Admin accounts already have full access, so they can’t lead a division.");
+  }
+
+  const def: RoleDef = { id, label, description: text(b.description, 160) || `${label} division.`, builtin: false };
+  roles.push(def);
+  permissions[id] = [...(permissions[copyFrom] ?? [])];
+  if (head) {
+    head.role = id;
+    def.headEmail = head.email;
+    const emp = employees.find((e) => e.email.toLowerCase() === head!.email.toLowerCase());
+    if (emp) emp.department = label;
+  }
+  log(actor.name, `created the role ${label}${head ? ` with ${head.name || head.email} as head` : ""}`, "team");
+  rebuild();
+  return ok(def);
+}
+
+/** Ubah nama/deskripsi peran dan tunjuk (atau lepas) ketua divisinya. Ketua harus anggota aktif peran itu. */
+export function updateRole(actor: Actor, id: string, b: Record<string, unknown>): Result<RoleDef> {
+  const def = roles.find((r) => r.id === id);
+  if (!def) return fail(404, "Role not found.");
+
+  if (b.label !== undefined && text(b.label, 30).replace(/\s+/g, " ") !== def.label) {
+    if (def.builtin) return fail(409, `The built-in ${def.label} role can’t be renamed.`);
+    const label = text(b.label, 30).replace(/\s+/g, " ");
+    if (label.length < 2) return fail(400, "Enter a name for the role.");
+    if (roles.some((r) => r.id !== id && r.label.toLowerCase() === label.toLowerCase())) return fail(409, `A role named “${label}” already exists.`);
+    for (const m of memberStore.filter((x) => x.role === id)) {
+      const emp = employees.find((e) => e.email.toLowerCase() === m.email.toLowerCase());
+      if (emp && emp.department === def.label) emp.department = label;
+    }
+    def.label = label;
+  }
+  if (b.description !== undefined) def.description = text(b.description, 160) || def.description;
+
+  if (b.headEmail !== undefined) {
+    const headEmail = typeof b.headEmail === "string" ? b.headEmail.trim() : "";
+    if (!headEmail) delete def.headEmail;
+    else {
+      if (id === "owner" || id === "admin") return fail(409, "Owner and Admin have full access and don’t have a division head.");
+      const m = memberStore.find((x) => x.email.toLowerCase() === headEmail.toLowerCase());
+      if (!m || m.status !== "active") return fail(400, "Choose an active member as the division head.");
+      if (m.role !== id) return fail(409, `${m.name || m.email} isn’t in the ${def.label} role. Change their role first.`);
+      def.headEmail = m.email;
+    }
+  }
+  log(actor.name, `updated the role ${def.label}${def.headEmail ? ` (head: ${memberStore.find((m) => m.email === def.headEmail)?.name ?? def.headEmail})` : ""}`, "team");
+  rebuild();
+  return ok(def);
+}
+
+/** Hapus peran yang dibuat sendiri, asal tidak ada anggotanya. Peran bawaan tidak bisa dihapus. */
+export function deleteRole(actor: Actor, id: string): Result<{ id: string }> {
+  const def = roles.find((r) => r.id === id);
+  if (!def) return fail(404, "Role not found.");
+  if (def.builtin) return fail(409, `The built-in ${def.label} role can’t be deleted.`);
+  const inRole = memberStore.filter((m) => m.role === id).length;
+  if (inRole > 0) return fail(409, `${inRole} member${inRole === 1 ? " is" : "s are"} still in ${def.label}. Move them to another role first.`);
+  roles.splice(roles.indexOf(def), 1);
+  delete permissions[id];
+  log(actor.name, `deleted the role ${def.label}`, "team");
+  rebuild();
+  return ok({ id });
+}
+
+/* =====================================================================
+   TASKS (aturan akses: store/taskAccess.ts)
+   Owner/Admin memberi task ke siapa saja; ketua divisi memberi task ke staf divisinya. Penerima
+   memperbarui progresnya sendiri; atasan melihat progres itu di halaman Tasks.
+   ===================================================================== */
+const PRIORITIES = ["low", "normal", "high"] as const;
+
+/** Samakan status dan progres: 100% = selesai, ada progres = sedang dikerjakan */
+function settle(status: TaskStatus, progress: number): { status: TaskStatus; progress: number } {
+  if (status === "done" || progress >= 100) return { status: "done", progress: 100 };
+  if (progress > 0) return { status: "in_progress", progress };
+  return { status: status === "in_progress" ? "in_progress" : "todo", progress: 0 };
+}
+
+export function createTask(actor: Actor, b: Record<string, unknown>): Result<Task> {
+  const assignee = assignableFor(actor).find((m) => m.email.toLowerCase() === text(b.assigneeEmail, 120).toLowerCase());
+  if (!assignee) return fail(403, assignableFor(actor).length === 0 ? "Only the Owner, Admin, or a division head can give tasks." : "You can only give tasks to people in your division.");
+  const title = text(b.title, 120);
+  if (title.length < 2) return fail(400, "Enter a task title.");
+  if (!isDate(b.due)) return fail(400, "Pick the due date.");
+  if (b.due < TODAY) return fail(400, "The due date can’t be in the past.");
+  const priority = (b.priority ?? "normal") as Task["priority"];
+  if (!PRIORITIES.includes(priority)) return fail(400, "Choose a priority.");
+  const task: Task = {
+    id: newId("tk"),
+    title,
+    description: text(b.description, 1000),
+    assigneeEmail: assignee.email,
+    assignedByEmail: actor.email,
+    assignedByName: actor.name,
+    priority,
+    due: b.due,
+    status: "todo",
+    progress: 0,
+    createdOn: TODAY,
+    updatedOn: TODAY,
+    updates: [],
+  };
+  tasks.unshift(task);
+  log(actor.name, `gave the task “${title}” to ${assignee.name || assignee.email}`, "team");
+  rebuild();
+  return ok(task);
+}
+
+export function updateTask(actor: Actor, id: string, b: Record<string, unknown>): Result<Task> {
+  const t = tasks.find((x) => x.id === id);
+  if (!t || !canSeeTask(actor, t)) return fail(404, "Task not found.");
+  const manage = canManageTask(actor, t);
+  const touchesContent = ["title", "description", "priority", "due", "assigneeEmail"].some((k) => b[k] !== undefined);
+  if (touchesContent && !manage) return fail(403, "Only the person who gave this task, their division head, or an Owner/Admin can edit its details.");
+
+  const next = { ...t };
+  if (manage) {
+    if (b.title !== undefined) {
+      const title = text(b.title, 120);
+      if (title.length < 2) return fail(400, "Enter a task title.");
+      next.title = title;
+    }
+    if (b.description !== undefined) next.description = text(b.description, 1000);
+    if (b.priority !== undefined) {
+      if (!PRIORITIES.includes(b.priority as Task["priority"])) return fail(400, "Choose a priority.");
+      next.priority = b.priority as Task["priority"];
+    }
+    if (b.due !== undefined) {
+      if (!isDate(b.due)) return fail(400, "Pick the due date.");
+      next.due = b.due;
+    }
+    if (b.assigneeEmail !== undefined && text(b.assigneeEmail, 120).toLowerCase() !== t.assigneeEmail.toLowerCase()) {
+      const to = assignableFor(actor).find((m) => m.email.toLowerCase() === text(b.assigneeEmail, 120).toLowerCase());
+      if (!to) return fail(403, "You can only give tasks to people in your division.");
+      next.assigneeEmail = to.email;
+    }
+  }
+
+  const touchesProgress = b.progress !== undefined || b.status !== undefined;
+  const note = text(b.note, 300);
+  if (touchesProgress || note) {
+    if (!canUpdateProgress(actor, t)) return fail(403, "You can’t update this task.");
+    let progress = t.progress;
+    if (b.progress !== undefined) {
+      if (typeof b.progress !== "number" || !Number.isFinite(b.progress) || b.progress < 0 || b.progress > 100) return fail(400, "Progress must be between 0 and 100.");
+      progress = Math.round(b.progress);
+    }
+    let status: TaskStatus = t.status;
+    if (b.status !== undefined) {
+      if (b.status !== "todo" && b.status !== "in_progress" && b.status !== "done") return fail(400, "Choose a status.");
+      status = b.status;
+      if (b.progress === undefined) progress = status === "done" ? 100 : status === "todo" ? 0 : Math.min(Math.max(progress, 0), 99);
+    }
+    const s = settle(status, progress);
+    next.status = s.status;
+    next.progress = s.progress;
+    if (s.status !== t.status || s.progress !== t.progress || note) {
+      next.updates = [{ at: nowIso(), by: actor.name, text: note || (s.status === "done" ? "Marked as done." : `Progress ${s.progress}%.`), progress: s.progress, status: s.status }, ...t.updates].slice(0, 30);
+    }
+    if (s.status === "done" && t.status !== "done") next.completedOn = TODAY;
+    if (s.status !== "done") delete next.completedOn;
+  }
+  next.updatedOn = TODAY;
+  Object.assign(t, next);
+  if (next.status === "done" && touchesProgress) log(actor.name, `completed the task “${t.title}”`, "team");
+  rebuild();
+  return ok(t);
+}
+
+export function deleteTask(actor: Actor, id: string): Result<{ id: string }> {
+  const t = tasks.find((x) => x.id === id);
+  if (!t || !canSeeTask(actor, t)) return fail(404, "Task not found.");
+  if (!canManageTask(actor, t)) return fail(403, "Only the person who gave this task, their division head, or an Owner/Admin can delete it.");
+  tasks.splice(tasks.indexOf(t), 1);
+  log(actor.name, `deleted the task “${t.title}”`, "team");
+  rebuild();
+  return ok({ id });
 }
 
 /* =====================================================================

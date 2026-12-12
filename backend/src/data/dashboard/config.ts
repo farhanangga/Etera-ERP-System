@@ -1,7 +1,7 @@
 import { buildNotifications } from "../../store/events";
 import { currentActor } from "../../store/context";
 import { themeOf } from "../../store/accountTheme";
-import { company, permissions } from "../../store";
+import { company, permissions, roles } from "../../store";
 import { THEMES } from "./settingsTheme";
 import type { ShellConfig } from "../../types/dashboard/shell";
 
@@ -37,12 +37,9 @@ export const config: ShellConfig = {
     fallbackUser: { name: "Guest", email: "", role: "Staff", company: "" }, // tidak dipakai: tanpa sesi, frontend diarahkan ke Sign In
   },
 
-  roleInfo: {
-    owner: { label: "Owner", description: "Full view of your business: sales, cash, stock, team, and subscription." },
-    admin: { label: "Admin", description: "Run daily operations, manage people, and keep every module in order." },
-    manager: { label: "Manager", description: "Track sales, purchasing, and stock, and keep orders moving." },
-    finance: { label: "Finance", description: "Keep receivables, invoices, and cash flow under control." },
-    staff: { label: "Staff", description: "Your tasks, orders, and stock alerts for today." },
+  // peran milik perusahaan yang sedang aktif: peran bawaan + peran (divisi) yang dibuat Owner/Admin
+  get roleInfo() {
+    return Object.fromEntries(roles.map((r) => [r.id, { label: r.label, description: r.description }]));
   },
 
   // izin milik perusahaan yang sedang aktif (bisa diubah Owner di Team & Roles)
@@ -72,6 +69,8 @@ export const config: ShellConfig = {
     { label: "Finance", href: "/dashboard/finance", icon: "finance", perm: "finance:view", ready: true },
     { label: "HR", href: "/dashboard/hr", icon: "hr", perm: "hr:view", ready: true },
     { label: "Reports", href: "/dashboard/reports", icon: "reports", perm: "reports:view", ready: true },
+    { label: "Tasks", href: "/dashboard/tasks", icon: "check", perm: "tasks:view", ready: true },
+    { label: "My Salary", href: "/dashboard/salary", icon: "finance", perm: "salary:view", ready: true },
   ],
   adminMenu: [
     { label: "Team & Roles", href: "/dashboard/team", icon: "shield", perm: "team:manage", ready: true },

@@ -24,7 +24,8 @@ import type { PurchaseOrder, Receipt, SupplierPayment, Supplier } from "../types
 import type { Account, FinDoc, Txn } from "../types/dashboard/finance";
 import type { Movement, Product, Warehouse } from "../types/dashboard/inventory";
 import type { Customer } from "../types/dashboard/sales";
-import type { Member } from "../types/dashboard/team";
+import type { Member, RoleDef } from "../types/dashboard/team";
+import type { Task } from "../types/dashboard/tasks";
 import type { Employee, LeaveRequest } from "../types/dashboard/hr";
 import type { CompanySettings } from "../types/dashboard/settings";
 import type { Permission, Role } from "../types/dashboard/shell";
@@ -99,6 +100,10 @@ export let extraEvents: ExtraEvent[] = [];
 /** Anggota tim (master). Nama disamakan dengan data karyawan di rebuild() */
 export let memberStore: Member[] = [];
 export let permissions!: Record<Role, Permission[]>;
+/** Peran (divisi) beserta ketua divisinya */
+export let roles: RoleDef[] = [];
+/** Task yang diberikan Owner/Admin/ketua divisi ke staf */
+export let tasks: Task[] = [];
 
 export const productOf = (id: string) => products.find((p) => p.id === id);
 export const customerOf = (id: string) => customers.find((c) => c.id === id);
@@ -138,6 +143,8 @@ export function activate(id: string): boolean {
   extraEvents = w.extraEvents;
   memberStore = w.members;
   permissions = w.permissions;
+  roles = w.roles;
+  tasks = w.tasks;
   rebuild();
   return true;
 }
@@ -215,8 +222,18 @@ function weeklySweeps(list: Txn[]): Txn[] {
   return out;
 }
 
+/** Ketua divisi harus anggota aktif dari peran itu. Bila dia dinonaktifkan, dihapus, atau pindah peran, jabatan ketuanya dilepas. */
+function sanitizeHeads() {
+  for (const r of roles) {
+    if (!r.headEmail) continue;
+    const m = memberStore.find((x) => x.email.toLowerCase() === r.headEmail!.toLowerCase());
+    if (!m || m.status !== "active" || m.role !== r.id || r.id === "owner" || r.id === "admin") delete r.headEmail;
+  }
+}
+
 export function rebuild() {
   taxRate = company.taxRate / 100;
+  sanitizeHeads();
   orders.sort(byDateDesc((o) => o.number));
   salesPayments.sort(byDateDesc((p) => p.id));
   purchaseOrders.sort(byDateDesc((o) => o.number));
@@ -272,7 +289,19 @@ export function rebuild() {
       const bill = billByPo.get(p.poId);
       return { id: `tx-out-${p.id}`, date: p.date, accountId: p.accountId ?? accountByMethod[p.method], type: "out", amount: p.amount, category: "Supplier payment", note: `${bill?.number ?? p.poId}${p.ref ? ` · ${p.ref}` : ""}`, ...(bill ? { docId: bill.id } : {}), by: p.by };
     }),
-    ...Object.entries(payrollPaid).map(([month, p]): Txn => ({ id: `tx-payroll-${month}`, date: p.date, accountId: "a2", type: "out", amount: p.amount, category: "Salaries", note: `Staff salaries, ${MONTH_NAMES[Number(month.slice(5)) - 1]}`, by: p.by })),
+    // gaji: tiap karyawan yang dibayar menjadi satu transaksi uang keluar "Salaries" di rekening yang dipilih
+    ...Object.entries(payrollPaid).flatMap(([month, byEmployee]) =>
+      Object.entries(byEmployee).map(([empId, p]): Txn => ({
+        id: `tx-payroll-${month}-${empId}`,
+        date: p.date,
+        accountId: p.accountId,
+        type: "out",
+        amount: p.amount,
+        category: "Salaries",
+        note: `Salary ${employees.find((e) => e.id === empId)?.name ?? empId}, ${MONTH_NAMES[Number(month.slice(5)) - 1]}`,
+        by: p.by,
+      })),
+    ),
     ...manualTxns,
   ];
   txns = [...txns, ...weeklySweeps(txns)].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));

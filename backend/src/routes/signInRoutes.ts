@@ -83,6 +83,11 @@ router.post("/", (req, res) => {
   }
 
   const account = findAccount(cleanEmail);
+  // akun yang dinonaktifkan admin: beri tahu alasannya, tetapi HANYA bila password-nya benar (supaya email tidak bisa ditebak)
+  const known = findMemberAnywhere(cleanEmail);
+  if (!account && known && known.member.status !== "active" && passwords[cleanEmail] !== undefined && sameText(password, passwords[cleanEmail]!)) {
+    return res.status(403).json({ success: false, deactivated: true, message: "This account has been deactivated. Please contact your company’s Owner or Admin." });
+  }
   // selalu jalankan perbandingan agar waktu respons tidak membocorkan apakah email terdaftar
   const passwordOk = sameText(password, account?.password ?? "\u0000");
 

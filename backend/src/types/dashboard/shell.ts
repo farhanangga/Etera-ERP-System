@@ -2,7 +2,10 @@
 export type IconName = string;
 
 
-export type Role = "owner" | "admin" | "manager" | "finance" | "staff";
+/** Id peran. Peran bawaan: owner, admin, hr, manager, finance, staff. Owner/Admin bisa membuat peran
+    (divisi) baru, jadi tipenya string. Daftar peran + ketua divisinya ada di Workspace.roles (store/factories.ts). */
+export type Role = string;
+export const BUILTIN_ROLES = ["owner", "admin", "hr", "manager", "finance", "staff"] as const;
 
 export type Permission =
   // menu / modul
@@ -31,6 +34,9 @@ export type Permission =
   | "team:roles" // hanya Owner: atur izin tiap peran dan kelola akun Owner
   | "settings:view"
   | "settings:company" // ubah data perusahaan (Owner, Admin)
+  | "tasks:view" // membuka halaman Tasks (task sendiri; ketua divisi juga melihat timnya)
+  | "tasks:all" // melihat dan memberi task ke semua divisi dan staf (Owner, Admin)
+  | "salary:view" // melihat status gaji sendiri (sudah dikirim atau belum)
   // widget dashboard
   | "kpi:business"
   | "kpi:staff"

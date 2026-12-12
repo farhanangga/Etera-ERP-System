@@ -13,6 +13,8 @@ import purchasing from "../data/dashboard/purchasing";
 import reports from "../data/dashboard/reports";
 import sales from "../data/dashboard/sales";
 import team from "../data/dashboard/team";
+import tasksData from "../data/dashboard/tasks";
+import salary from "../data/dashboard/salary";
 import profile from "../data/dashboard/profile";
 import settings from "../data/dashboard/settings";
 import settingsAbout from "../data/dashboard/settingsAbout";
@@ -59,6 +61,8 @@ const endpoints: Record<string, Builder> = {
   "reports": reports,
   "sales": sales,
   "team": team,
+  "tasks": tasksData,
+  "salary": salary,
   "profile": profile,
   "settings": settings,
   "settings/about": settingsAbout,
@@ -118,15 +122,23 @@ mutation("post", "finance/transactions", "finance:cashflow", (a, r) => act.addTr
 /* ---------- HR ---------- */
 mutation("post", "hr/employees", "hr:manage", (a, r) => act.createEmployee(a, body(r)));
 mutation("patch", "hr/employees/:id", "hr:manage", (a, r) => act.updateEmployee(a, String(r.params.id), body(r)));
-mutation("post", "hr/employees/:id/reset-password", "hr:manage", (a, r) => act.resetEmployeePassword(a, String(r.params.id)));
+mutation("post", "hr/employees/:id/reset-password", "hr:manage", (a, r) => act.resetEmployeePassword(a, String(r.params.id), body(r)));
 mutation("post", "hr/leaves", "hr:manage", (a, r) => act.requestLeave(a, body(r)));
 mutation("patch", "hr/leaves/:id", "hr:manage", (a, r) => act.decideLeave(a, String(r.params.id), body(r).status));
-mutation("post", "hr/payroll/pay", "hr:payroll", (a) => act.payPayroll(a));
+mutation("post", "hr/payroll/pay", "hr:payroll", (a, r) => act.payEmployees(a, body(r)));
 
 /* ---------- Team & Roles ---------- */
 mutation("patch", "team/members/:id", "team:manage", (a, r) => act.changeMember(a, String(r.params.id), body(r)));
 mutation("delete", "team/members/:id", "team:manage", (a, r) => act.removeMember(a, String(r.params.id)));
 mutation("put", "team/permissions", "team:roles", (a, r) => act.savePermissions(a, body(r)));
+mutation("post", "team/roles", "team:roles", (a, r) => act.createRole(a, body(r)));
+mutation("patch", "team/roles/:id", "team:roles", (a, r) => act.updateRole(a, String(r.params.id), body(r)));
+mutation("delete", "team/roles/:id", "team:roles", (a, r) => act.deleteRole(a, String(r.params.id)));
+
+/* ---------- Tasks (aturan siapa boleh apa ada di store/taskAccess.ts, diperiksa di dalam aksinya) ---------- */
+mutation("post", "tasks", "tasks:view", (a, r) => act.createTask(a, body(r)));
+mutation("patch", "tasks/:id", "tasks:view", (a, r) => act.updateTask(a, String(r.params.id), body(r)));
+mutation("delete", "tasks/:id", "tasks:view", (a, r) => act.deleteTask(a, String(r.params.id)));
 
 /* ---------- Settings ---------- */
 mutation("put", "settings/company", "settings:company", (a, r) => act.saveCompany(a, body(r)));
