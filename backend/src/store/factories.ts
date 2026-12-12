@@ -1,37 +1,42 @@
 /* =====================================================================
    PEMBUAT DATA PERUSAHAAN (workspace). Satu workspace = satu perusahaan dengan datanya sendiri:
-   produk, pelanggan, order, kas, karyawan, anggota tim, izin, tema, dan seterusnya. Perusahaan
+   produk, pelanggan, order, kas, karyawan, anggota tim, izin, dan seterusnya. Perusahaan
    lain tidak bisa melihat atau mengubahnya.
 
-   Ada tiga jenis:
-     demoWorkspace()   "Toko Rina": data contoh lengkap (seed + riwayat), akun owner@etera.app dll.
-     kopiSenja()       "Kopi Senja Roastery": perusahaan kedua dengan data sendiri yang lebih kecil,
-                       untuk mencoba bahwa data kedua perusahaan benar-benar terpisah.
-     blankWorkspace()  perusahaan baru dari Sign Up: kosong (hanya pelanggan "Walk-in" dan pemiliknya).
+   Tiga perusahaan contoh dengan data yang sengaja sangat berbeda (usaha, produk, pelanggan, supplier,
+   karyawan, gaji, kategori, gudang):
+     demoWorkspace()   "Toko Rina"            kopi & teh, 12 karyawan, omzet besar, data seed + riwayat
+     kopiSenja()       "Kopi Senja Roastery"  roastery kecil, 4 karyawan
+     kawanGroup()      "Kawan Group"          distributor bahan bangunan, 8 karyawan, produk dan satuan sendiri
+   Perusahaan baru dari Sign Up dibuat oleh blankWorkspace(): kosong.
+
+   Akun: akun utama <slug>@<slug>.etera (Owner), karyawan <nama><idKaryawan>@<slug>.etera (lihat identity.ts).
+   Semua akun demo memakai password "Etera123".
 
    File ini hanya membuat objek data (tanpa mengimpor store/index.ts), jadi tidak ada impor
    melingkar. store/index.ts yang menyimpan dan mengaktifkannya.
    ===================================================================== */
 import type { Account, Txn } from "../types/dashboard/finance";
-import type { Product, Movement } from "../types/dashboard/inventory";
+import type { Product, Movement, Warehouse } from "../types/dashboard/inventory";
 import type { Customer, Order, Payment } from "../types/dashboard/sales";
 import type { PurchaseOrder, Receipt, Supplier, SupplierPayment } from "../types/dashboard/purchasing";
-import type { Employee, LeaveRequest } from "../types/dashboard/hr";
+import type { EmpStatus, Employee, LeaveRequest } from "../types/dashboard/hr";
 import type { Member } from "../types/dashboard/team";
-import type { CompanySettings, ThemeSelection } from "../types/dashboard/settings";
+import type { CompanySettings } from "../types/dashboard/settings";
 import type { Permission, Role } from "../types/dashboard/shell";
 import seedSales from "./seed/sales";
 import seedPur from "./seed/purchasing";
 import seedFin from "./seed/finance";
 import seedInv from "./seed/inventory";
-import { members as seedMembers } from "./seed/members";
-import { seedEmployees, seedLeaves } from "../data/dashboard/hr";
+import { seedEmployees, seedLeaves } from "./seed/hr";
 import { clonePermissions } from "../data/dashboard/defaultPermissions";
 import { generateHistory, HISTORY_START, type People } from "./generate";
 import { applyVolume, VOLUME } from "./scale";
 import { payrollTotal } from "./payroll";
 import { addDays, monthsBetween, rng } from "./util";
 import { TODAY } from "./clock";
+import { employeeEmail, employeeId, mainEmail } from "./identity";
+import { passwords } from "./credentials";
 
 export type Allocation = { productId: string; warehouseId: string; qty: number };
 export type ManualMovement = Movement & { at?: string };
@@ -41,7 +46,12 @@ export type PayrollPaid = Record<string, { date: string; by: string; amount: num
 /** Semua data milik satu perusahaan. Koleksi di sini adalah MASTER; yang turunan dihitung rebuild(). */
 export type Workspace = {
   id: string;
+  /** nama perusahaan tanpa spasi, dipakai di email akun: <slug>@<slug>.etera */
+  slug: string;
   company: CompanySettings;
+  categories: string[];
+  units: string[];
+  warehouses: Warehouse[];
   accounts: Account[];
   products: Product[];
   customers: Customer[];
@@ -61,8 +71,10 @@ export type Workspace = {
   leaves: LeaveRequest[];
   members: Member[];
   permissions: Record<Role, Permission[]>;
-  theme: ThemeSelection;
 };
+
+/** Password semua akun demo */
+export const DEMO_PASSWORD = "Etera123";
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -80,6 +92,27 @@ const defaultCompany = (name: string, extra: Partial<CompanySettings> = {}): Com
 });
 
 const WALK_IN: Customer = { id: "c1", name: "Walk-in customer", phone: "", city: "", termDays: 0 };
+
+/** Karyawan + akun yang dibuat bersamaan. `main` = akun utama perusahaan (Owner). */
+type PersonSeed = { key: string; name: string; position: string; department: string; role: Role; joined: string; baseSalary: number; allowance: number; phone: string; status?: EmpStatus; main?: boolean };
+
+/** Beri tiap orang ID (DDMMYY + urutan bergabung) dan email, lalu buat akun tim yang sesuai. */
+function makePeople(slug: string, list: PersonSeed[]) {
+  const sorted = [...list].sort((a, b) => a.joined.localeCompare(b.joined));
+  const idOf = new Map<string, string>(); // key -> ID karyawan
+  const employees: Employee[] = [];
+  const members: Member[] = [];
+  sorted.forEach((p, i) => {
+    const id = employeeId(p.joined, i + 1);
+    const email = p.main ? mainEmail(slug) : employeeEmail(p.name, id, slug);
+    idOf.set(p.key, id);
+    employees.push({ id, name: p.name, position: p.position, department: p.department, status: p.status ?? "active", phone: p.phone, email, joined: p.joined, baseSalary: p.baseSalary, allowance: p.allowance });
+    members.push({ id: `m${i + 1}`, name: p.name, email, role: p.role, status: p.status === "inactive" ? "suspended" : "active", lastActive: `${addDays(TODAY, -(i % 3))}T0${8 + (i % 2)}:${String(10 + i * 3).padStart(2, "0")}` });
+    passwords[email] = DEMO_PASSWORD;
+  });
+  return { employees, members, idOf };
+}
+
 
 /** Biaya bulanan tanpa dokumen (sewa, listrik, transport, gaji, kemasan). */
 function monthlyExpenses(o: { months: string[]; until: string; owner: string; ops: string; rent: number; salaryOf: (month: string) => number; seed: number }): Txn[] {
@@ -107,25 +140,33 @@ function supplierProductsOf(products: Product[], pos: PurchaseOrder[], byCategor
   return map;
 }
 
-const base = (id: string, company: CompanySettings, theme: ThemeSelection): Omit<Workspace, "accounts" | "products" | "customers" | "suppliers" | "orders" | "salesPayments" | "purchaseOrders" | "receipts" | "supplierPayments" | "manualTxns" | "manualMovements" | "employees" | "leaves" | "members"> => ({
+const base = (id: string, slug: string, company: CompanySettings, lists: Pick<Workspace, "categories" | "units" | "warehouses">): Omit<Workspace, "accounts" | "products" | "customers" | "suppliers" | "orders" | "salesPayments" | "purchaseOrders" | "receipts" | "supplierPayments" | "manualTxns" | "manualMovements" | "employees" | "leaves" | "members"> => ({
   id,
+  slug,
   company,
+  ...lists,
   payrollPaid: {},
   allocations: new Map(),
   stamps: new Map(),
   extraEvents: [],
   permissions: clonePermissions(),
-  theme,
 });
 
-/* ---------- 1. Toko Rina: data contoh lengkap ---------- */
+/* ---------- 1. Toko Rina: kopi & teh, data contoh lengkap ---------- */
+const TOKO_ROLES: Record<string, Role> = { "Rina Pratama": "owner", "Budi Santoso": "admin", "Dewi Anggraini": "manager", "Dedi Kurniawan": "finance" };
+
 export function demoWorkspace(): Workspace {
   applyVolume(); // skala usaha, lihat scale.ts
+  const slug = "tokorina";
   const products = seedInv.products;
-  const employees = seedEmployees.map((e) => ({ ...e }));
-  const leaves = seedLeaves.map((l) => ({ ...l }));
+  const people = makePeople(
+    slug,
+    seedEmployees.map((e) => ({ key: e.id, name: e.name, position: e.position, department: e.department, role: TOKO_ROLES[e.name] ?? "staff", joined: e.joined, baseSalary: e.baseSalary, allowance: e.allowance, phone: e.phone, status: e.status, ...(e.name === "Rina Pratama" ? { main: true } : {}) })),
+  );
+  const { employees, members, idOf } = people;
+  const leaves = seedLeaves.map((l) => ({ ...l, employeeId: idOf.get(l.employeeId)! }));
   const supplierProducts = supplierProductsOf(products, seedPur.orders, { Coffee: "s1", Tea: "s2", Sweeteners: "s3", Honey: "s4", Snacks: "s6" }, "s1");
-  const company = defaultCompany("Toko Rina", { address: "Jl. Braga No. 21, Bandung, Jawa Barat 40111", phone: "022-1234-5678", email: "hello@tokorina.id" });
+  const company = defaultCompany("Toko Rina", { address: "Jl. Braga No. 21, Bandung, Jawa Barat 40111", phone: "022-1234-5678", email: "hello@tokorina.id", industry: "Food & Beverage" });
   const gen = generateHistory({ volume: VOLUME, today: TODAY, taxRate: company.taxRate / 100, products, customers: seedSales.customers, suppliers: seedPur.suppliers, supplierProducts, seedOrders: seedSales.orders, seedPos: seedPur.orders });
 
   // Gaji bulan berjalan TIDAK diambil dari seed: dicatat saat payroll di halaman HR ditandai lunas.
@@ -142,7 +183,7 @@ export function demoWorkspace(): Workspace {
   });
 
   return {
-    ...base("toko-rina", company, { light: "brown-orange", dark: "dark-brown", darkMode: false }),
+    ...base("toko-rina", slug, company, { categories: seedInv.categories, units: seedInv.units, warehouses: seedInv.warehouses }),
     accounts: seedFin.accounts.map((a) => ({ ...a })),
     products,
     customers: seedSales.customers,
@@ -156,14 +197,16 @@ export function demoWorkspace(): Workspace {
     manualMovements: seedInv.movements.filter((m) => !/^(PO|SO)-/.test(m.ref)),
     employees,
     leaves,
-    members: seedMembers.map((m) => ({ ...m })),
+    members,
   };
 }
 
-/* ---------- 2. Kopi Senja Roastery: perusahaan kedua, data sendiri ---------- */
+/* ---------- 2. Kopi Senja Roastery: roastery kecil ---------- */
 export function kopiSenja(): Workspace {
+  const slug = "kopisenja";
   const volume = 3;
-  const people: People = { sellers: ["Ayu Lestari", "Bima Aditya", "Ayu Lestari"], cashier: "Citra Maharani", finance: "Ayu Lestari", buyer: "Bima Aditya", packer: "Citra Maharani" };
+  const sellers = ["Ayu Lestari", "Bima Aditya", "Ayu Lestari"];
+  const people: People = { sellers, cashier: "Citra Maharani", finance: "Dian Permata", buyer: "Bima Aditya", packer: "Citra Maharani" };
   const mk = (id: string, sku: string, name: string, category: string, unit: string, cost: number, price: number, min: number, main: number, store: number): Product => ({
     id, sku, name, category, unit, cost, price, min: min * volume, stock: { main: main * volume, store: store * volume }, active: true,
   });
@@ -186,30 +229,34 @@ export function kopiSenja(): Workspace {
     { id: "s2", name: "UD Bahan Roti Lembang", phone: "022-555-0404", city: "Lembang", termDays: 7, leadDays: 2 },
   ];
   const supplierProducts = { s1: ["p1", "p2", "p3", "p4"], s2: ["p5", "p6"] };
-  const employees: Employee[] = [
-    { id: "e1", name: "Ayu Lestari", position: "Owner", department: "Management", status: "active", phone: "0812-7000-0001", email: "owner@kopisenja.id", joined: "2023-02-01", baseSalary: 9000000, allowance: 1000000 },
-    { id: "e2", name: "Bima Aditya", position: "Roastery Manager", department: "Operations", status: "active", phone: "0812-7000-0002", email: "manager@kopisenja.id", joined: "2023-06-12", baseSalary: 6500000, allowance: 700000 },
-    { id: "e3", name: "Citra Maharani", position: "Barista & Cashier", department: "Store", status: "active", phone: "0813-7000-0003", email: "staff@kopisenja.id", joined: "2024-01-08", baseSalary: 5000000, allowance: 500000 },
-  ];
-  const leaves: LeaveRequest[] = [{ id: "l1", employeeId: "e3", type: "annual", from: "2026-12-14", to: "2026-12-15", reason: "Family trip", status: "pending", requestedOn: TODAY }];
+  const { employees, members, idOf } = makePeople(slug, [
+    { key: "ayu", name: "Ayu Lestari", position: "Owner", department: "Management", role: "owner", joined: "2023-02-01", baseSalary: 9000000, allowance: 1000000, phone: "0812-7000-0001", main: true },
+    { key: "bima", name: "Bima Aditya", position: "Roastery Manager", department: "Operations", role: "manager", joined: "2023-06-12", baseSalary: 6500000, allowance: 700000, phone: "0812-7000-0002" },
+    { key: "citra", name: "Citra Maharani", position: "Barista & Cashier", department: "Store", role: "staff", joined: "2024-01-08", baseSalary: 5000000, allowance: 500000, phone: "0813-7000-0003" },
+    { key: "dian", name: "Dian Permata", position: "Finance & Admin (part-time)", department: "Finance", role: "finance", joined: "2024-08-19", baseSalary: 3500000, allowance: 300000, phone: "0813-7000-0004" },
+  ]);
+  const leaves: LeaveRequest[] = [{ id: "l1", employeeId: idOf.get("citra")!, type: "annual", from: "2026-12-14", to: "2026-12-15", reason: "Family trip", status: "pending", requestedOn: TODAY }];
   const company = defaultCompany("Kopi Senja Roastery", { address: "Jl. Dago Atas No. 8, Bandung", phone: "022-7000-1122", email: "hello@kopisenja.id", industry: "Food & Beverage", invoicePrefix: "KS" });
   const gen = generateHistory({ volume, today: TODAY, taxRate: company.taxRate / 100, products, customers, suppliers, supplierProducts, seedOrders: [], seedPos: [], people });
   const history = monthlyExpenses({
     months: monthsBetween(HISTORY_START.slice(0, 7), TODAY.slice(0, 7)),
     until: TODAY,
-    owner: people.finance,
-    ops: people.buyer,
+    owner: "Dian Permata",
+    ops: "Bima Aditya",
     rent: 4500000,
     salaryOf: (m) => payrollTotal(m, employees, leaves).net,
     seed: 7731,
   }).filter((t) => !(t.category === "Salaries" && t.date.startsWith(TODAY.slice(0, 7)))); // gaji bulan ini dibayar lewat HR
-  const members: Member[] = [
-    { id: "m1", name: "Ayu Lestari", email: "owner@kopisenja.id", role: "owner", status: "active", lastActive: `${TODAY}T08:20` },
-    { id: "m2", name: "Bima Aditya", email: "manager@kopisenja.id", role: "manager", status: "active", lastActive: `${TODAY}T08:02` },
-    { id: "m3", name: "Citra Maharani", email: "staff@kopisenja.id", role: "staff", status: "active", lastActive: `${addDays(TODAY, -1)}T16:40` },
-  ];
   return {
-    ...base("kopi-senja", company, { light: "ocean", dark: "dark-ocean", darkMode: false }),
+    ...base("kopi-senja", slug, company, {
+      categories: ["Coffee", "Snacks", "Sweeteners", "Merchandise", "General"],
+      units: ["pack", "bottle", "box", "pcs", "kg"],
+      warehouses: [
+        { id: "main", name: "Roastery", city: "Bandung" },
+        { id: "store", name: "Cafe Counter", city: "Bandung" },
+        { id: "east", name: "Cold Storage", city: "Bandung" },
+      ],
+    }),
     accounts: [
       { id: "a1", name: "Cash on hand", type: "cash", opening: 2000000 },
       { id: "a2", name: "BCA ••• 8120", type: "bank", opening: 90000000 },
@@ -232,11 +279,118 @@ export function kopiSenja(): Workspace {
   };
 }
 
-/* ---------- 3. Perusahaan baru dari Sign Up: kosong ---------- */
-export function blankWorkspace(o: { id: string; companyName: string; ownerName: string; ownerEmail: string; industry?: string }): Workspace {
-  const company = defaultCompany(o.companyName, { ...(o.industry ? { industry: o.industry } : {}) });
+/* ---------- 3. Kawan Group: distributor bahan bangunan ---------- */
+export function kawanGroup(): Workspace {
+  const slug = "kawangroup";
+  const volume = 7;
+  const people: People = { sellers: ["Wahyu Nugraha", "Bambang Hartono", "Wahyu Nugraha"], cashier: "Ratna Dewi", finance: "Teguh Prasetyo", buyer: "Susanti Wijaya", packer: "Agung Saputra" };
+  const mk = (id: string, sku: string, name: string, category: string, unit: string, cost: number, price: number, min: number, main: number, store: number, east: number): Product => ({
+    id, sku, name, category, unit, cost, price, min: min * volume, stock: { main: main * volume, store: store * volume, east: east * volume }, active: true,
+  });
+  const products = [
+    mk("p1", "CS-TR50", "Semen Tiga Roda 50kg", "Cement & Sand", "sak", 62000, 71000, 200, 900, 150, 400),
+    mk("p2", "CS-GR40", "Semen Gresik 40kg", "Cement & Sand", "sak", 54000, 62000, 150, 600, 100, 250),
+    mk("p3", "CS-PS25", "Pasir Cor 25kg", "Cement & Sand", "sak", 14000, 19000, 300, 1200, 200, 600),
+    mk("p4", "PT-DX5", "Cat Tembok Dulux 5kg", "Paint", "kaleng", 185000, 235000, 40, 120, 30, 60),
+    mk("p5", "PT-AV1", "Cat Kayu & Besi Avian 1kg", "Paint", "kaleng", 52000, 72000, 60, 180, 40, 90),
+    mk("p6", "PT-KS3", "Kuas Cat 3 inch", "Paint", "pcs", 6000, 11000, 100, 300, 120, 150),
+    mk("p7", "TL-PK1", "Palu Konde 1kg", "Tools", "pcs", 38000, 58000, 30, 80, 25, 40),
+    mk("p8", "TL-GB1", "Gergaji Besi", "Tools", "pcs", 24000, 39000, 30, 70, 30, 35),
+    mk("p9", "PF-PV3", "Pipa PVC 3 inch Rucika", "Pipes & Fittings", "batang", 78000, 105000, 80, 260, 40, 120),
+    mk("p10", "PF-LP1", "Lem Pipa PVC 100g", "Pipes & Fittings", "pcs", 9000, 15000, 100, 350, 150, 100),
+    mk("p11", "EL-NY15", "Kabel NYM 2x1.5mm (50m)", "Electrical", "roll", 330000, 420000, 25, 70, 10, 30),
+    mk("p12", "EL-SK1", "Saklar Engkel Broco", "Electrical", "pcs", 14000, 24000, 100, 400, 200, 150),
+    mk("p13", "EL-LD12", "Lampu LED 12W Philips", "Electrical", "pcs", 28000, 46000, 120, 500, 220, 200),
+    mk("p14", "GN-PB2", "Paku Beton 2 inch (1kg)", "General", "dus", 160000, 210000, 20, 60, 10, 30),
+  ];
+  const customers: Customer[] = [
+    WALK_IN,
+    { id: "c2", name: "CV Bangun Sentosa", phone: "021-5550-1101", city: "Tangerang", termDays: 30 },
+    { id: "c3", name: "PT Graha Mandiri Konstruksi", phone: "021-5550-1102", city: "Jakarta Barat", termDays: 45 },
+    { id: "c4", name: "Toko Bangunan Makmur Jaya", phone: "021-8800-2203", city: "Bekasi", termDays: 21 },
+    { id: "c5", name: "Kontraktor Pak Hendri", phone: "0812-9900-3304", city: "Serpong", termDays: 14 },
+    { id: "c6", name: "Developer Griya Asri Residence", phone: "021-5398-4405", city: "BSD", termDays: 60 },
+    { id: "c7", name: "Bengkel Las Maju Terus", phone: "0857-1200-5506", city: "Tangerang", termDays: 7 },
+  ];
+  const suppliers: Supplier[] = [
+    { id: "s1", name: "PT Semen Nusantara Distribusi", phone: "021-4600-1001", city: "Cibinong", termDays: 30, leadDays: 3 },
+    { id: "s2", name: "Pabrik Cat Prima Jaya", phone: "021-4600-1002", city: "Cikarang", termDays: 30, leadDays: 5 },
+    { id: "s3", name: "Grosir Perkakas Surya", phone: "021-6300-1003", city: "Jakarta Kota", termDays: 14, leadDays: 2 },
+    { id: "s4", name: "UD Pipa & Listrik Abadi", phone: "021-6300-1004", city: "Jakarta Kota", termDays: 21, leadDays: 3 },
+  ];
+  const supplierProducts = { s1: ["p1", "p2", "p3"], s2: ["p4", "p5", "p6"], s3: ["p7", "p8", "p14"], s4: ["p9", "p10", "p11", "p12", "p13"] };
+  const { employees, members, idOf } = makePeople(slug, [
+    { key: "hendra", name: "Hendra Kawan", position: "Owner & Director", department: "Management", role: "owner", joined: "2019-05-02", baseSalary: 18000000, allowance: 3000000, phone: "0811-3000-0001", main: true },
+    { key: "susanti", name: "Susanti Wijaya", position: "Operations Admin", department: "Operations", role: "admin", joined: "2020-02-17", baseSalary: 11000000, allowance: 1500000, phone: "0811-3000-0002" },
+    { key: "bambang", name: "Bambang Hartono", position: "Sales Manager", department: "Sales", role: "manager", joined: "2020-09-07", baseSalary: 10000000, allowance: 1500000, phone: "0812-3000-0003" },
+    { key: "teguh", name: "Teguh Prasetyo", position: "Finance & Tax", department: "Finance", role: "finance", joined: "2021-03-01", baseSalary: 9000000, allowance: 1000000, phone: "0812-3000-0004" },
+    { key: "wahyu", name: "Wahyu Nugraha", position: "Sales Executive", department: "Sales", role: "staff", joined: "2022-06-13", baseSalary: 6500000, allowance: 1000000, phone: "0813-3000-0005" },
+    { key: "agung", name: "Agung Saputra", position: "Warehouse Lead", department: "Warehouse", role: "staff", joined: "2022-10-24", baseSalary: 5800000, allowance: 800000, phone: "0813-3000-0006" },
+    { key: "joko", name: "Joko Santoso", position: "Delivery Driver", department: "Operations", role: "staff", joined: "2023-07-10", baseSalary: 5000000, allowance: 900000, phone: "0821-3000-0007" },
+    { key: "ratna", name: "Ratna Dewi", position: "Cashier", department: "Store", role: "staff", joined: "2024-01-15", baseSalary: 5000000, allowance: 600000, phone: "0821-3000-0008" },
+  ]);
+  const leaves: LeaveRequest[] = [
+    { id: "l1", employeeId: idOf.get("agung")!, type: "annual", from: "2026-12-28", to: "2026-12-31", reason: "Year-end holiday", status: "pending", requestedOn: addDays(TODAY, -2) },
+    { id: "l2", employeeId: idOf.get("ratna")!, type: "sick", from: "2026-11-23", to: "2026-11-24", reason: "Fever", status: "approved", requestedOn: "2026-11-23", decidedBy: "Susanti Wijaya" },
+    { id: "l3", employeeId: idOf.get("wahyu")!, type: "unpaid", from: "2026-11-16", to: "2026-11-16", reason: "Family matter", status: "approved", requestedOn: "2026-11-12", decidedBy: "Hendra Kawan" },
+  ];
+  const company = defaultCompany("Kawan Group", { address: "Jl. Gatot Subroto Km 4 No. 17, Tangerang, Banten 15117", phone: "021-5550-0000", email: "info@kawangroup.co.id", taxId: "01.234.567.8-415.000", industry: "Distribution", invoicePrefix: "KG" });
+  const gen = generateHistory({ volume, today: TODAY, taxRate: company.taxRate / 100, products, customers, suppliers, supplierProducts, seedOrders: [], seedPos: [], people });
+  const history = monthlyExpenses({
+    months: monthsBetween(HISTORY_START.slice(0, 7), TODAY.slice(0, 7)),
+    until: TODAY,
+    owner: "Teguh Prasetyo",
+    ops: "Susanti Wijaya",
+    rent: 18000000,
+    salaryOf: (m) => payrollTotal(m, employees, leaves).net,
+    seed: 9102,
+  }).filter((t) => !(t.category === "Salaries" && t.date.startsWith(TODAY.slice(0, 7))));
   return {
-    ...base(o.id, company, { light: "brown-orange", dark: "dark-brown", darkMode: false }),
+    ...base("kawan-group", slug, company, {
+      categories: ["Cement & Sand", "Paint", "Tools", "Pipes & Fittings", "Electrical", "General"],
+      units: ["sak", "kaleng", "pcs", "batang", "roll", "dus"],
+      warehouses: [
+        { id: "main", name: "Gudang Utama", city: "Tangerang" },
+        { id: "store", name: "Toko Depan", city: "Tangerang" },
+        { id: "east", name: "Gudang Cadangan", city: "Cikupa" },
+      ],
+    }),
+    accounts: [
+      { id: "a1", name: "Kas Toko", type: "cash", opening: 15000000 },
+      { id: "a2", name: "BCA ••• 5521", type: "bank", opening: 450000000 },
+      { id: "a3", name: "Mandiri ••• 8803", type: "bank", opening: 80000000 },
+      { id: "a4", name: "QRIS BCA", type: "ewallet", opening: 3000000 },
+    ],
+    products,
+    customers,
+    suppliers,
+    orders: gen.orders,
+    salesPayments: gen.payments,
+    purchaseOrders: gen.pos,
+    receipts: gen.receipts,
+    supplierPayments: gen.supplierPayments,
+    manualTxns: history,
+    manualMovements: [],
+    employees,
+    leaves,
+    members,
+  };
+}
+
+/* ---------- 4. Perusahaan baru dari Sign Up: kosong ---------- */
+export function blankWorkspace(o: { id: string; slug: string; companyName: string; ownerName: string; industry?: string }): Workspace {
+  const company = defaultCompany(o.companyName, { ...(o.industry ? { industry: o.industry } : {}) });
+  const { employees, members } = makePeople(o.slug, [{ key: "owner", name: o.ownerName, position: "Owner", department: "Management", role: "owner", joined: TODAY, baseSalary: 0, allowance: 0, phone: "", main: true }]);
+  return {
+    ...base(o.id, o.slug, company, {
+      categories: ["General", "Raw Materials", "Finished Goods", "Packaging", "Other"],
+      units: ["pcs", "pack", "box", "kg", "liter"],
+      warehouses: [
+        { id: "main", name: "Main Warehouse", city: "" },
+        { id: "store", name: "Store Front", city: "" },
+        { id: "east", name: "Secondary Storage", city: "" },
+      ],
+    }),
     accounts: [
       { id: "a1", name: "Cash on hand", type: "cash", opening: 0 },
       { id: "a2", name: "Main bank account", type: "bank", opening: 0 },
@@ -253,8 +407,8 @@ export function blankWorkspace(o: { id: string; companyName: string; ownerName: 
     supplierPayments: [],
     manualTxns: [],
     manualMovements: [],
-    employees: [{ id: "e1", name: o.ownerName, position: "Owner", department: "Management", status: "active", phone: "", email: o.ownerEmail, joined: TODAY, baseSalary: 0, allowance: 0 }],
+    employees,
     leaves: [],
-    members: [{ id: "m1", name: o.ownerName, email: o.ownerEmail, role: "owner", status: "active", lastActive: `${TODAY}T10:45` }],
+    members,
   };
 }

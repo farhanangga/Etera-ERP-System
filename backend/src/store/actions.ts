@@ -19,23 +19,28 @@ import type { Member, MemberStatus } from "../types/dashboard/team";
 import type { Permission, Role } from "../types/dashboard/shell";
 import { config } from "../data/dashboard/config";
 import { catalog } from "../data/dashboard/team";
-import themeData from "../data/dashboard/settingsTheme";
-import seedInv from "./seed/inventory";
+import { THEMES } from "../data/dashboard/settingsTheme";
 import seedFin from "./seed/finance";
 import { isBooked, isOpenBill } from "./calc";
 import { nowIso, nowTime } from "./clock";
 import { payrollTotal } from "./payroll";
 import { addDays, prettyStamp, weekdaysBetween } from "./util";
 import { passwords } from "./credentials";
+import { forgetThemeOf, setThemeOf } from "./accountTheme";
+import { employeeEmail, employeeId, nextSequence, tempPassword } from "./identity";
 import {
   TODAY,
   accounts,
   allocations,
+  categories,
+  units,
   company,
   customerOf,
   customers,
   employees,
   extraEvents,
+  findMemberAnywhere,
+  slug,
   leaves,
   manualMovements,
   manualTxns,
@@ -56,7 +61,6 @@ import {
   salesPayments,
   stamps,
   stockOf,
-  theme,
   supplierOf,
   suppliers,
   supplierPayments,
@@ -420,8 +424,8 @@ function cleanProduct(b: Record<string, unknown>, selfId?: string): Result<Omit<
   if (!name) return fail(400, "Enter the product name.");
   if (!sku) return fail(400, "Enter a SKU.");
   if (products.some((p) => p.id !== selfId && p.sku.toLowerCase() === sku.toLowerCase())) return fail(409, `The SKU ${sku} is already used by another product.`);
-  if (!seedInv.categories.includes(text(b.category, 40))) return fail(400, "Choose a category.");
-  if (!seedInv.units.includes(text(b.unit, 20))) return fail(400, "Choose a unit.");
+  if (!categories.includes(text(b.category, 40))) return fail(400, "Choose a category.");
+  if (!units.includes(text(b.unit, 20))) return fail(400, "Choose a unit.");
   if (!isMoney(b.cost) || !isMoney(b.price)) return fail(400, "Cost and price can’t be negative.");
   if (typeof b.min !== "number" || !Number.isInteger(b.min) || b.min < 0) return fail(400, "The minimum stock must be a whole number, 0 or more.");
   return ok({ name, sku, category: text(b.category, 40), unit: text(b.unit, 20), cost: b.cost, price: b.price, min: b.min, active: b.active !== false });
@@ -483,17 +487,15 @@ export function adjustStock(actor: Actor, b: Record<string, unknown>) {
    ===================================================================== */
 const DEPARTMENTS = ["Management", "Operations", "Sales", "Finance", "Warehouse", "Store"];
 
-function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Employee): Result<Omit<Employee, "id">> {
+/** Masukan data karyawan (tanpa email: email akun dibuat otomatis dari nama dan ID karyawan) */
+function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Employee): Result<Omit<Employee, "id" | "email" | "role">> {
   const name = text(b.name, 80);
   const position = text(b.position, 80);
-  const email = text(b.email, 120).toLowerCase();
   if (!name) return fail(400, "Enter the employee’s name.");
   if (!position) return fail(400, "Enter a job title.");
-  if (email && !EMAIL_RE.test(email)) return fail(400, "Enter a valid email address.");
-  if (email && employees.some((e) => e.id !== current?.id && e.email.toLowerCase() === email)) return fail(409, "Another employee already uses this email.");
   if (!isDate(b.joined)) return fail(400, "Pick the join date.");
   if (!DEPARTMENTS.includes(text(b.department, 40))) return fail(400, "Choose a department.");
-  const status = b.status as EmpStatus;
+  const status = (b.status ?? "active") as EmpStatus;
   if (status !== "active" && status !== "inactive") return fail(400, "Choose a status.");
   const phone = text(b.phone, 30);
   if (phone && !/^\+?[\d\s()-]{6,20}$/.test(phone)) return fail(400, "Enter a valid phone number.");
@@ -506,18 +508,34 @@ function cleanEmployee(actor: Actor, b: Record<string, unknown>, current?: Emplo
     baseSalary = b.baseSalary;
     allowance = b.allowance;
   }
-  return ok({ name, position, department: text(b.department, 40), status, phone, email, joined: b.joined, baseSalary, allowance });
+  return ok({ name, position, department: text(b.department, 40), status, phone, joined: b.joined, baseSalary, allowance });
 }
 
-export function createEmployee(actor: Actor, b: Record<string, unknown>): Result<Employee> {
+/** Tambah karyawan SEKALIGUS membuat akun login-nya.
+    ID karyawan = DDMMYY tanggal bergabung + nomor urut; email = <nama depan><ID>@<perusahaan>.etera.
+    Password sementara dibuat otomatis dan HANYA ditampilkan sekali ke yang menambahkan. */
+export function createEmployee(actor: Actor, b: Record<string, unknown>): Result<{ employee: Employee; account: { email: string; password: string; role: Role } }> {
+  if (!can(actor, "team:manage")) return fail(403, "You need the “manage team” permission to create an account for a new employee.");
+  const role = b.role as Role;
+  if (!ROLES.includes(role)) return fail(400, "Choose the role for this employee’s account.");
+  if (role === "owner" && !can(actor, "team:roles")) return fail(403, "Only an Owner can give someone the Owner role.");
   const c = cleanEmployee(actor, b);
   if (!c.ok) return c;
-  const n = Math.max(0, ...employees.map((e) => parseInt(e.id.replace(/\D/g, ""), 10) || 0)) + 1;
-  const emp: Employee = { id: `e${n}`, ...c.data };
+
+  const id = employeeId(c.data.joined, nextSequence(employees.map((e) => e.id)));
+  const email = employeeEmail(c.data.name, id, slug);
+  if (findMemberAnywhere(email) || employees.some((e) => e.email === email)) return fail(409, "An account with this email already exists.");
+
+  const emp: Employee = { id, email, ...c.data };
   employees.unshift(emp);
-  log(actor.name, `added employee ${emp.name}`, "hr");
+  const n = Math.max(0, ...memberStore.map((m) => parseInt(m.id.replace(/\D/g, ""), 10) || 0)) + 1;
+  const member: Member = { id: `m${n}`, name: emp.name, email, role, status: emp.status === "active" ? "active" : "suspended" };
+  memberStore.push(member);
+  const password = tempPassword();
+  passwords[email] = password;
+  log(actor.name, `added employee ${emp.name} with a ${role} account`, "hr");
   rebuild();
-  return ok(emp);
+  return ok({ employee: emp, account: { email, password, role } });
 }
 
 export function updateEmployee(actor: Actor, id: string, b: Record<string, unknown>): Result<Employee> {
@@ -525,9 +543,33 @@ export function updateEmployee(actor: Actor, id: string, b: Record<string, unkno
   if (!emp) return fail(404, "Employee not found.");
   const c = cleanEmployee(actor, b, emp);
   if (!c.ok) return c;
-  Object.assign(emp, c.data);
+  const member = memberStore.find((m) => m.email.toLowerCase() === emp.email.toLowerCase());
+  // karyawan nonaktif = akunnya ikut ditangguhkan (tidak bisa login); aktif lagi = akun aktif lagi
+  if (member && c.data.status !== emp.status) {
+    if (isSelf(actor, member)) return fail(403, "You can’t deactivate your own account.");
+    if (c.data.status === "inactive") {
+      const why = blockedFor(actor, member);
+      if (why) return fail(403, why);
+    }
+    member.status = c.data.status === "active" ? "active" : "suspended";
+  }
+  Object.assign(emp, c.data); // email dan ID tidak berubah
   rebuild();
   return ok(emp);
+}
+
+/** Buat password sementara baru untuk akun karyawan (mis. lupa password). Ditampilkan sekali. */
+export function resetEmployeePassword(actor: Actor, id: string): Result<{ email: string; password: string }> {
+  if (!can(actor, "team:manage")) return fail(403, "You need the “manage team” permission to reset a password.");
+  const emp = employees.find((e) => e.id === id);
+  const member = emp && memberStore.find((m) => m.email.toLowerCase() === emp.email.toLowerCase());
+  if (!emp || !member) return fail(404, "This employee has no account.");
+  const why = blockedFor(actor, member);
+  if (why) return fail(403, why.startsWith("This is your own") ? "Use Profile → Password to change your own password." : why);
+  const password = tempPassword();
+  passwords[member.email.toLowerCase()] = password;
+  log(actor.name, `reset the password of ${emp.name}`, "team");
+  return ok({ email: member.email, password });
 }
 
 export function requestLeave(actor: Actor, b: Record<string, unknown>): Result<LeaveRequest> {
@@ -594,21 +636,6 @@ function blockedFor(actor: Actor, m: Member): string | undefined {
   return undefined;
 }
 
-export function inviteMember(actor: Actor, b: Record<string, unknown>): Result<Member> {
-  const email = text(b.email, 120).toLowerCase();
-  const role = b.role as Role;
-  if (!EMAIL_RE.test(email)) return fail(400, "Enter a valid email address.");
-  if (!ROLES.includes(role)) return fail(400, "Choose a role.");
-  if (role === "owner" && !can(actor, "team:roles")) return fail(403, "Only an Owner can invite another Owner.");
-  if (memberStore.some((m) => m.email.toLowerCase() === email)) return fail(409, "This email is already on the team.");
-  const n = Math.max(0, ...memberStore.map((m) => parseInt(m.id.replace(/\D/g, ""), 10) || 0)) + 1;
-  const m: Member = { id: `m${n}`, name: text(b.name, 80), email, role, status: "invited", invitedOn: TODAY };
-  memberStore.unshift(m);
-  stamp(m.id);
-  rebuild();
-  return ok(m);
-}
-
 export function changeMember(actor: Actor, id: string, b: Record<string, unknown>): Result<Member> {
   const m = memberStore.find((x) => x.id === id);
   if (!m) return fail(404, "Member not found.");
@@ -633,6 +660,7 @@ export function changeMember(actor: Actor, id: string, b: Record<string, unknown
   return ok(m);
 }
 
+/** Hapus akun dari tim. Karyawannya tetap ada di HR tetapi menjadi nonaktif dan tidak bisa login. */
 export function removeMember(actor: Actor, id: string): Result<{ id: string }> {
   const i = memberStore.findIndex((x) => x.id === id);
   if (i < 0) return fail(404, "Member not found.");
@@ -640,18 +668,13 @@ export function removeMember(actor: Actor, id: string): Result<{ id: string }> {
   const why = blockedFor(actor, m);
   if (why) return fail(403, why);
   memberStore.splice(i, 1);
-  log(actor.name, m.status === "invited" ? `cancelled the invite for ${m.email}` : `removed ${m.name || m.email} from the team`, "team");
+  delete passwords[m.email.toLowerCase()];
+  forgetThemeOf(m.email);
+  const emp = employees.find((e) => e.email.toLowerCase() === m.email.toLowerCase());
+  if (emp) emp.status = "inactive";
+  log(actor.name, `removed the account of ${m.name || m.email}`, "team");
   rebuild();
   return ok({ id });
-}
-
-export function resendInvite(actor: Actor, id: string): Result<Member> {
-  const m = memberStore.find((x) => x.id === id);
-  if (!m) return fail(404, "Member not found.");
-  if (m.status !== "invited") return fail(409, "Only pending invites can be sent again.");
-  m.invitedOn = TODAY;
-  rebuild();
-  return ok(m);
 }
 
 export function savePermissions(actor: Actor, b: Record<string, unknown>) {
@@ -690,15 +713,6 @@ export function saveCompany(actor: Actor, b: Record<string, unknown>) {
   log(actor.name, "updated company details", "settings");
   rebuild();
   return ok({ company });
-}
-
-export function saveTheme(actor: Actor, b: Record<string, unknown>) {
-  const light = themeData.light.find((t) => t.id === b.light);
-  const dark = themeData.dark.find((t) => t.id === b.dark);
-  if (!light || !dark || typeof b.darkMode !== "boolean") return fail(400, "Choose a valid theme.");
-  Object.assign(theme, { light: light.id, dark: dark.id, darkMode: b.darkMode }); // objek tema perusahaan aktif
-  log(actor.name, `changed the theme to ${(b.darkMode ? dark : light).name}`, "settings");
-  return ok({ selected: theme });
 }
 
 /* =====================================================================
@@ -755,6 +769,13 @@ export function savePreferences(actor: Actor, b: Record<string, unknown>) {
   for (const [k, v] of Object.entries((b.notify ?? {}) as Record<string, unknown>)) if (typeof v === "boolean") notify[k] = v;
   userPrefs.set(keyOf(actor.email), { ...userPrefs.get(keyOf(actor.email)), language, timezone, notify });
   return ok(getMe(actor));
+}
+
+export function saveTheme(actor: Actor, b: Record<string, unknown>) {
+  const chosen = [...THEMES.light, ...THEMES.dark].find((t) => t.id === b.id);
+  if (!chosen) return fail(400, "Choose a valid theme.");
+  setThemeOf(actor.email, chosen.id); // hanya akun ini; akun lain tidak berubah
+  return ok({ selected: chosen.id });
 }
 
 export function saveNotificationPrefs(actor: Actor, b: Record<string, unknown>) {

@@ -2,7 +2,7 @@
    SATU SUMBER DATA (single source of truth) untuk semua halaman dashboard, PER PERUSAHAAN.
 
    Setiap perusahaan (workspace, lihat factories.ts) punya catatan dasarnya sendiri: produk,
-   pelanggan, supplier, order, PO, pembayaran, karyawan, anggota tim, izin, dan tema.
+   pelanggan, supplier, order, PO, pembayaran, karyawan, anggota tim, dan izin.
    Semua yang lain DITURUNKAN dari catatan itu oleh rebuild():
 
      order penjualan  -> invoice (Finance), pembayaran -> kas masuk,
@@ -22,14 +22,13 @@
 import type { Order, Payment, PayStatus } from "../types/dashboard/sales";
 import type { PurchaseOrder, Receipt, SupplierPayment, Supplier } from "../types/dashboard/purchasing";
 import type { Account, FinDoc, Txn } from "../types/dashboard/finance";
-import type { Movement, Product } from "../types/dashboard/inventory";
+import type { Movement, Product, Warehouse } from "../types/dashboard/inventory";
 import type { Customer } from "../types/dashboard/sales";
 import type { Member } from "../types/dashboard/team";
 import type { Employee, LeaveRequest } from "../types/dashboard/hr";
-import type { CompanySettings, ThemeSelection } from "../types/dashboard/settings";
+import type { CompanySettings } from "../types/dashboard/settings";
 import type { Permission, Role } from "../types/dashboard/shell";
 import seedSales from "./seed/sales";
-import seedInv from "./seed/inventory";
 import { setHrData } from "../data/dashboard/hr";
 import { HISTORY_START } from "./generate";
 import { isBooked, isOpenBill, netOf, totalOf, unitsOf } from "./calc";
@@ -37,7 +36,8 @@ import { addDays, clock, prettyStamp, weekday } from "./util";
 import { payrollTotal } from "./payroll";
 import { payrollPaid, setPayrollPaid } from "./payrollState";
 import { TODAY } from "./clock";
-import { blankWorkspace, demoWorkspace, kopiSenja, type Allocation, type ExtraEvent, type ManualMovement, type Workspace } from "./factories";
+import { companySlug, mainEmail } from "./identity";
+import { blankWorkspace, demoWorkspace, kawanGroup, kopiSenja, type Allocation, type ExtraEvent, type ManualMovement, type Workspace } from "./factories";
 
 export { TODAY, payrollPaid };
 export type { Allocation, ExtraEvent, ManualMovement, Workspace };
@@ -46,10 +46,12 @@ export type { Allocation, ExtraEvent, ManualMovement, Workspace };
 const registry = new Map<string, Workspace>();
 /** Batas jumlah perusahaan (mengendalikan memori dan penyalahgunaan Sign Up). Atur lewat MAX_WORKSPACES. */
 export const MAX_WORKSPACES = Number(process.env.MAX_WORKSPACES) || 10;
-for (const w of [demoWorkspace(), kopiSenja()]) registry.set(w.id, w);
+for (const w of [demoWorkspace(), kawanGroup(), kopiSenja()]) registry.set(w.id, w);
 
 export const workspaceCount = () => registry.size;
 export const companyNameTaken = (name: string) => [...registry.values()].some((w) => w.company.name.trim().toLowerCase() === name.trim().toLowerCase());
+/** Nama yang berbeda tetapi menghasilkan slug (dan email) yang sama, mis. "Kawan Group" dan "KawanGroup" */
+export const slugTaken = (slug: string) => [...registry.values()].some((w) => w.slug === slug);
 export const addWorkspace = (w: Workspace) => void registry.set(w.id, w);
 export const workspaceIdTaken = (id: string) => registry.has(id);
 
@@ -65,8 +67,11 @@ export function findMemberAnywhere(email: string): { workspaceId: string; member
 
 /* ---------- data perusahaan yang sedang aktif ---------- */
 export const methods = seedSales.methods;
-export const warehouses = seedInv.warehouses;
+export let warehouses: Warehouse[] = [];
+export let categories: string[] = [];
+export let units: string[] = [];
 export let activeWorkspaceId = "";
+export let slug = ""; // nama perusahaan tanpa spasi (untuk email akun)
 export let company!: CompanySettings; // objek yang sama dengan Settings > Company (diubah di tempat)
 export let taxRate = 0.11; // PPN, dipakai Sales dan Purchasing (dihitung ulang di rebuild)
 export let accounts: Account[] = [];
@@ -94,7 +99,6 @@ export let extraEvents: ExtraEvent[] = [];
 /** Anggota tim (master). Nama disamakan dengan data karyawan di rebuild() */
 export let memberStore: Member[] = [];
 export let permissions!: Record<Role, Permission[]>;
-export let theme!: ThemeSelection;
 
 export const productOf = (id: string) => products.find((p) => p.id === id);
 export const customerOf = (id: string) => customers.find((c) => c.id === id);
@@ -108,7 +112,11 @@ export function activate(id: string): boolean {
   if (!w) return false;
   if (activeWorkspaceId === id) return true;
   activeWorkspaceId = id;
+  slug = w.slug;
   company = w.company;
+  warehouses = w.warehouses;
+  categories = w.categories;
+  units = w.units;
   accounts = w.accounts;
   products = w.products;
   customers = w.customers;
@@ -130,18 +138,15 @@ export function activate(id: string): boolean {
   extraEvents = w.extraEvents;
   memberStore = w.members;
   permissions = w.permissions;
-  theme = w.theme;
   rebuild();
   return true;
 }
 
-/** Buat perusahaan baru (Sign Up) dan daftarkan. */
-export function createCompany(o: { companyName: string; ownerName: string; ownerEmail: string; industry?: string }): string {
-  const slug = o.companyName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "company";
-  let id = slug;
-  for (let n = 2; registry.has(id); n++) id = `${slug}-${n}`;
-  addWorkspace(blankWorkspace({ id, ...o }));
-  return id;
+/** Buat perusahaan baru (Sign Up) dan daftarkan. Akun utamanya: <slug>@<slug>.etera */
+export function createCompany(o: { companyName: string; ownerName: string; industry?: string }): { id: string; email: string } {
+  const slug = companySlug(o.companyName);
+  addWorkspace(blankWorkspace({ id: slug, slug, ...o }));
+  return { id: slug, email: mainEmail(slug) };
 }
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
