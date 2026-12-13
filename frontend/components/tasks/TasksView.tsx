@@ -225,6 +225,7 @@ export default function TasksView({ data }: { data: TasksData }) {
                       {t.overdue && <Chip tone="red">Overdue</Chip>}
                       <Chip tone={t.status === "done" ? "brown" : t.status === "in_progress" ? "orange" : "soft"}>{statusLabel[t.status]}</Chip>
                     </span>
+                    {t.description && <span className="mt-1 line-clamp-2 block text-sm text-[color:var(--muted)]">{t.description}</span>}
                     <span className="mt-1 block text-xs text-[color:var(--muted)]">
                       {data.scope !== "self" || t.assigneeEmail !== me.email ? `${t.assigneeName} · ${t.roleLabel} · ` : ""}Due {fmt(t.due)} · from {t.assignedByName}
                     </span>

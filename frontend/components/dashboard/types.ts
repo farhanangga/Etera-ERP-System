@@ -47,7 +47,7 @@ export type Permission =
   | "billing:plan"
   | "onboarding:view";
 
-export type SessionUser = { name: string; email: string; role: string; company: string };
+export type SessionUser = { name: string; email: string; role: string; company: string; photo?: string | null };
 
 export type MenuItem = { label: string; href: string; icon: IconName; perm: Permission; ready: boolean };
 
@@ -67,6 +67,8 @@ export type ShellConfig = {
   };
   roleInfo: Record<Role, { label: string; description: string }>;
   permissions: Record<Role, Permission[]>;
+  /** halaman yang boleh dibuka akun ini (izin peran + akses khusus akun) */
+  myPermissions: Permission[];
   /** akun yang sedang login (dari sesi di server) */
   me: SessionUser;
   /** warna tema perusahaan */

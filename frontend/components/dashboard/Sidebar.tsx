@@ -1,5 +1,6 @@
 "use client";
 
+import Avatar from "@/components/ui/Avatar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
@@ -18,16 +19,6 @@ type Props = {
   onClose: () => void;
 };
 
-function initials(name: string) {
-  return (
-    name
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase())
-      .join("") || "U"
-  );
-}
 
 function NavItem({
   item,
@@ -167,9 +158,7 @@ export default function Sidebar({ menu, adminMenu, can, user, roleLabel, collaps
               pathname === "/dashboard/profile" ? "bg-white/10" : "hover:bg-white/10"
             }`}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)] text-xs font-black text-[color:var(--on-accent)]">
-              {initials(user.name)}
-            </span>
+            <Avatar name={user.name} photo={user.photo} size={36} />
             <span className={`min-w-0 flex-1 leading-tight ${hide}`}>
               <b className="block truncate text-sm">{user.name}</b>
               <span className="text-xs text-white/60">{roleLabel}</span>

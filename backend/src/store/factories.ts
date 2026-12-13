@@ -41,6 +41,7 @@ import type { Task } from "../types/dashboard/tasks";
 import type { RoleDef } from "../types/dashboard/team";
 import type { PayrollPaid } from "./payrollState";
 import { baseRoles } from "./roles";
+import { withDemoData } from "./demoSeed";
 
 export type Allocation = { productId: string; warehouseId: string; qty: number };
 export type ManualMovement = Movement & { at?: string };
@@ -238,7 +239,8 @@ function tokoTasks(employees: Employee[], members: Member[]): Task[] {
   ];
 }
 
-export function demoWorkspace(): Workspace {
+export const demoWorkspace = (): Workspace => withDemoData(demoWorkspaceRaw());
+function demoWorkspaceRaw(): Workspace {
   applyVolume(); // skala usaha, lihat scale.ts
   const slug = "tokorina";
   const products = seedInv.products;
@@ -296,7 +298,8 @@ export function demoWorkspace(): Workspace {
 }
 
 /* ---------- 2. Kopi Senja Roastery: roastery kecil ---------- */
-export function kopiSenja(): Workspace {
+export const kopiSenja = (): Workspace => withDemoData(kopiSenjaRaw());
+function kopiSenjaRaw(): Workspace {
   const slug = "kopisenja";
   const volume = 3;
   const sellers = ["Ayu Lestari", "Bima Aditya", "Ayu Lestari"];
@@ -374,7 +377,8 @@ export function kopiSenja(): Workspace {
 }
 
 /* ---------- 3. Kawan Group: distributor bahan bangunan ---------- */
-export function kawanGroup(): Workspace {
+export const kawanGroup = (): Workspace => withDemoData(kawanGroupRaw());
+function kawanGroupRaw(): Workspace {
   const slug = "kawangroup";
   const volume = 7;
   const people: People = { sellers: ["Wahyu Nugraha", "Bambang Hartono", "Wahyu Nugraha"], cashier: "Ratna Dewi", finance: "Teguh Prasetyo", buyer: "Susanti Wijaya", packer: "Agung Saputra" };

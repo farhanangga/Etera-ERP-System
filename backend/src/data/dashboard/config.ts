@@ -1,7 +1,7 @@
 import { buildNotifications } from "../../store/events";
 import { currentActor } from "../../store/context";
 import { themeOf } from "../../store/accountTheme";
-import { company, permissions, roles } from "../../store";
+import { company, effectivePerms, memberStore, permissions, roles } from "../../store";
 import { THEMES } from "./settingsTheme";
 import type { ShellConfig } from "../../types/dashboard/shell";
 
@@ -17,7 +17,8 @@ import type { ShellConfig } from "../../types/dashboard/shell";
 
 const currentMe = () => {
   const a = currentActor();
-  return { name: a?.name ?? "", email: a?.email ?? "", role: a ? a.role.charAt(0).toUpperCase() + a.role.slice(1) : "Staff", company: company.name };
+  const photo = a ? memberStore.find((m) => m.email.toLowerCase() === a.email.toLowerCase())?.photo : undefined;
+  return { name: a?.name ?? "", email: a?.email ?? "", role: a ? a.role.charAt(0).toUpperCase() + a.role.slice(1) : "Staff", company: company.name, ...(photo ? { photo } : {}) };
 };
 
 /** Palet warna yang dipilih akun yang sedang login, dalam bentuk yang langsung bisa dipakai frontend.
@@ -40,6 +41,12 @@ export const config: ShellConfig = {
   // peran milik perusahaan yang sedang aktif: peran bawaan + peran (divisi) yang dibuat Owner/Admin
   get roleInfo() {
     return Object.fromEntries(roles.map((r) => [r.id, { label: r.label, description: r.description }]));
+  },
+
+  // izin yang berlaku untuk akun yang sedang login (akses yang dipilih Owner/Admin, atau izin perannya)
+  get myPermissions() {
+    const a = currentActor();
+    return a ? effectivePerms(a.email, a.role) : [];
   },
 
   // izin milik perusahaan yang sedang aktif (bisa diubah Owner di Team & Roles)

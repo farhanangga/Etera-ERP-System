@@ -99,6 +99,17 @@ export let stamps = new Map<string, string>();
 export let extraEvents: ExtraEvent[] = [];
 /** Anggota tim (master). Nama disamakan dengan data karyawan di rebuild() */
 export let memberStore: Member[] = [];
+
+/** Tiga akses yang SELALU dimiliki setiap akun, tidak bisa dicabut */
+export const MANDATORY_PERMS: Permission[] = ["dashboard:view", "tasks:view", "salary:view"];
+
+/** Izin yang berlaku untuk satu akun: Owner/Admin selalu penuh; akun lain memakai akses yang dipilih
+    Owner/Admin saat membuatnya (member.access), atau izin perannya bila belum dipilih. */
+export function effectivePerms(email: string, role: Role): Permission[] {
+  if (role === "owner" || role === "admin") return permissions[role] ?? [];
+  const m = memberStore.find((x) => x.email.toLowerCase() === email.toLowerCase());
+  return [...new Set([...MANDATORY_PERMS, ...(m?.access ?? permissions[role] ?? [])])];
+}
 export let permissions!: Record<Role, Permission[]>;
 /** Peran (divisi) beserta ketua divisinya */
 export let roles: RoleDef[] = [];
@@ -291,7 +302,7 @@ export function rebuild() {
     }),
     // gaji: tiap karyawan yang dibayar menjadi satu transaksi uang keluar "Salaries" di rekening yang dipilih
     ...Object.entries(payrollPaid).flatMap(([month, byEmployee]) =>
-      Object.entries(byEmployee).map(([empId, p]): Txn => ({
+      Object.entries(byEmployee).filter(([, p]) => p.ledger !== false).map(([empId, p]): Txn => ({
         id: `tx-payroll-${month}-${empId}`,
         date: p.date,
         accountId: p.accountId,

@@ -71,6 +71,8 @@ export type ShellConfig = {
   };
   roleInfo: Record<Role, { label: string; description: string }>;
   permissions: Record<Role, Permission[]>;
+  /** halaman yang boleh dibuka akun yang sedang melihat (izin peran + akses khusus akun) */
+  myPermissions: Permission[];
   /** akun yang sedang melihat (dari sesi di server) */
   me: SessionUser;
   /** warna tema perusahaan; frontend menjadikannya variabel CSS */

@@ -30,7 +30,7 @@ export default function AppShell({ config, children }: { config: ShellConfig; ch
   // peran akun yang login; izin yang dipakai = izin peran ini milik perusahaannya
   const role: Role = user.role.toLowerCase() in config.roleInfo ? (user.role.toLowerCase() as Role) : "staff";
 
-  const can = (perm: Permission) => config.permissions[role].includes(perm);
+  const can = (perm: Permission) => (config.myPermissions ?? config.permissions[role] ?? []).includes(perm);
 
   /** Data akun sudah disimpan di server; ambil ulang supaya nama/perusahaan di sidebar ikut berubah */
   function updateUser(_patch: Partial<SessionUser>) {

@@ -11,7 +11,8 @@ import { Icon } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
-import { daysAgo, initials, relTime, roleTone, statusMeta } from "./helpers";
+import Avatar from "@/components/ui/Avatar";
+import { daysAgo, relTime, roleTone, statusMeta } from "./helpers";
 import MemberModal from "./MemberModal";
 import RoleModal from "./RoleModal";
 import type { Member, MemberStatus, TeamData } from "./types";
@@ -267,7 +268,7 @@ export default function TeamView({ data }: { data: TeamData }) {
                 {pageRows.map((m) => (
                   <MobileItem key={m.id}>
                     <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-xs font-black">{initials(m.name || m.email)}</span>
+                      <Avatar name={m.name || m.email} photo={m.photo} size={40} />
                       <span className="min-w-0 flex-1 leading-tight">
                         <b className="flex items-center gap-2">
                           <span className="truncate">{m.name || "Not joined yet"}</span>
@@ -310,7 +311,7 @@ export default function TeamView({ data }: { data: TeamData }) {
                     <tr key={m.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                       <td className="py-3 pl-5 pr-3">
                         <span className="flex items-center gap-3">
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-xs font-black">{initials(m.name || m.email)}</span>
+                          <Avatar name={m.name || m.email} photo={m.photo} size={36} />
                           <span className="min-w-0 leading-tight">
                             <b className="flex items-center gap-2">
                               <span className="truncate">{m.name || "Not joined yet"}</span>

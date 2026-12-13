@@ -77,7 +77,11 @@ export type SalaryData = {
   position: string;
   current: SalarySlip;
   history: SalarySlip[];
+  /** tabel gaji bulanan, bulan terbaru di depan */
+  months: SalarySlip[];
 };
+
+export type SalaryDetail = { slip: SalarySlip; proof: { name: string; type: string; data: string } | null };
 
 export type SalarySlip = {
   month: string; // YYYY-MM
@@ -91,4 +95,8 @@ export type SalarySlip = {
   paidOn?: string;
   /** nama rekening/kas sumber pembayaran */
   paidFrom?: string;
+  reference?: string;
+  note?: string;
+  paidBy?: string;
+  hasProof?: boolean;
 };

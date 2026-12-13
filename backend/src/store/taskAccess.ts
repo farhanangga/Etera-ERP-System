@@ -7,7 +7,7 @@
 import type { Member } from "../types/dashboard/team";
 import type { Task, TaskScope } from "../types/dashboard/tasks";
 import type { Actor } from "./context";
-import { memberStore, permissions, roles } from "./index";
+import { effectivePerms, memberStore, roles } from "./index";
 
 const lc = (s: string) => s.toLowerCase();
 export const sameEmail = (a: string, b: string) => lc(a) === lc(b);
@@ -15,7 +15,7 @@ export const sameEmail = (a: string, b: string) => lc(a) === lc(b);
 export const memberByEmail = (email: string): Member | undefined => memberStore.find((m) => sameEmail(m.email, email));
 /** Peran (divisi) yang dipimpin email ini, bila ada */
 export const headRoleOf = (email: string) => roles.find((r) => r.headEmail && sameEmail(r.headEmail, email));
-export const hasAll = (a: Actor) => permissions[a.role]?.includes("tasks:all") ?? false;
+export const hasAll = (a: Actor) => effectivePerms(a.email, a.role).includes("tasks:all");
 
 export const scopeOf = (a: Actor): TaskScope => (hasAll(a) ? "all" : headRoleOf(a.email) ? "division" : "self");
 

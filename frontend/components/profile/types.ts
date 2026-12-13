@@ -20,3 +20,14 @@ export type StoredProfile = {
   timezone: string;
   notify: Record<NotifyKey, boolean>;
 };
+
+/** Isi GET /api/dashboard/me: data profil milik akun yang sedang login */
+export type MeData = Partial<StoredProfile> & {
+  name: string;
+  email: string;
+  photo: string | null;
+  roleLabel: string;
+  department: string;
+  employeeId: string;
+  joined: string;
+} & Pick<StoredProfile, "phone" | "title">;

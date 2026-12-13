@@ -18,7 +18,6 @@ import type { Employee, EmpStatus, LeaveRequest, LeaveType } from "../types/dash
 import type { Member, MemberStatus, RoleDef } from "../types/dashboard/team";
 import type { Task, TaskStatus } from "../types/dashboard/tasks";
 import type { Permission, Role } from "../types/dashboard/shell";
-import { config } from "../data/dashboard/config";
 import { catalog } from "../data/dashboard/team";
 import { syncAdmin } from "../data/dashboard/defaultPermissions";
 import { THEMES } from "../data/dashboard/settingsTheme";
@@ -27,6 +26,7 @@ import { isBooked, isOpenBill } from "./calc";
 import { nowIso, nowTime } from "./clock";
 import { payrollOf } from "./payroll";
 import { roleIdOf } from "./roles";
+import type { PayProof } from "./payrollState";
 import { assignableFor, canManageTask, canSeeTask, canUpdateProgress } from "./taskAccess";
 import { addDays, prettyStamp, weekdaysBetween } from "./util";
 import { passwords } from "./credentials";
@@ -49,6 +49,8 @@ import {
   manualMovements,
   manualTxns,
   memberStore,
+  MANDATORY_PERMS,
+  effectivePerms,
   members,
   methodByAccount,
   methods,
@@ -83,7 +85,7 @@ const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const fail = (status: number, message: string): Result<never> => ({ ok: false, status, message });
 
 /** Apakah peran pelaku punya izin ini (daftar izin bisa diubah di Team & Roles) */
-export const can = (actor: Actor, perm: Permission) => config.permissions[actor.role]?.includes(perm) ?? false;
+export const can = (actor: Actor, perm: Permission) => effectivePerms(actor.email, actor.role).includes(perm);
 
 /* ---------- alat bantu ---------- */
 let seq = 0;
@@ -492,6 +494,37 @@ export function adjustStock(actor: Actor, b: Record<string, unknown>) {
 /* =====================================================================
    HR
    ===================================================================== */
+/** Akses halaman untuk satu akun. Dashboard, Tasks, dan My Salary selalu ikut. Sama dengan izin peran = tidak disimpan. */
+function cleanAccess(v: unknown, roleId: string): Result<Permission[] | undefined> {
+  if (v === undefined || v === null) return ok(undefined);
+  if (!Array.isArray(v)) return fail(400, "Send the access list as a list of permissions.");
+  const known = new Set<string>(catalog.flatMap((g) => g.items.map((i) => i.perm as string)));
+  if (v.some((p) => typeof p !== "string" || !known.has(p))) return fail(400, "One of the selected access options isn’t valid.");
+  // izin tingkat pemilik tidak bisa diberikan per akun (hanya lewat peran Owner/Admin)
+  const OWNER_ONLY = new Set<string>(["team:roles", "team:manage", "tasks:all"]);
+  const chosen = [...new Set([...MANDATORY_PERMS, ...(v as Permission[]).filter((p) => !OWNER_ONLY.has(p))])];
+  const base = new Set([...MANDATORY_PERMS, ...(permissions[roleId] ?? []).filter((p) => !OWNER_ONLY.has(p))]);
+  return ok(chosen.length === base.size && chosen.every((p) => base.has(p)) ? undefined : chosen);
+}
+
+/** Foto profil: gambar kecil sebagai data URL (sudah diperkecil di browser). null = hapus foto. */
+function cleanPhoto(v: unknown): Result<string | null | undefined> {
+  if (v === undefined) return ok(undefined);
+  if (v === null || v === "") return ok(null);
+  if (typeof v !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return fail(400, "Choose a JPG, PNG, or WebP image for the photo.");
+  if (v.length > 150_000) return fail(400, "That photo is too large. Choose a smaller image.");
+  return ok(v);
+}
+
+/** Bukti pembayaran: gambar atau PDF, maksimal sekitar 2 MB */
+function cleanProof(v: unknown): Result<PayProof | undefined> {
+  if (v === undefined || v === null) return ok(undefined);
+  const p = v as Record<string, unknown>;
+  if (typeof p !== "object" || typeof p.data !== "string" || !/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(p.data)) return fail(400, "The proof of payment must be an image (JPG, PNG, WebP) or a PDF.");
+  if (p.data.length > 2_900_000) return fail(400, "The proof file is too large (max 2 MB).");
+  return ok({ name: text(p.name, 80) || "proof", type: p.data.slice(5, p.data.indexOf(";")), data: p.data });
+}
+
 const passwordProblem = (pw: unknown) =>
   typeof pw !== "string" || pw.length < 8 || pw.length > 100 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw) ? "The password needs at least 8 characters, with a letter and a number." : undefined;
 
@@ -533,6 +566,10 @@ export function createEmployee(actor: Actor, b: Record<string, unknown>): Result
   if (problem) return fail(400, problem);
   const c = cleanEmployee(actor, b);
   if (!c.ok) return c;
+  const access = roleId === "owner" || roleId === "admin" ? ok(undefined) : cleanAccess(b.access, roleId);
+  if (!access.ok) return access;
+  const photo = cleanPhoto(b.photo);
+  if (!photo.ok) return photo;
 
   const id = employeeId(c.data.joined, nextSequence(employees.map((e) => e.id)));
   const email = employeeEmail(c.data.name, id, slug);
@@ -541,7 +578,7 @@ export function createEmployee(actor: Actor, b: Record<string, unknown>): Result
   const emp: Employee = { id, email, department: def.label, ...c.data };
   employees.unshift(emp);
   const n = Math.max(0, ...memberStore.map((m) => parseInt(m.id.replace(/\D/g, ""), 10) || 0)) + 1;
-  const member: Member = { id: `m${n}`, name: emp.name, email, role: roleId, status: emp.status === "active" ? "active" : "suspended" };
+  const member: Member = { id: `m${n}`, name: emp.name, email, role: roleId, status: emp.status === "active" ? "active" : "suspended", ...(access.data ? { access: access.data } : {}), ...(photo.data ? { photo: photo.data } : {}) };
   memberStore.push(member);
   const password = b.password as string;
   passwords[email] = password;
@@ -556,6 +593,27 @@ export function updateEmployee(actor: Actor, id: string, b: Record<string, unkno
   const c = cleanEmployee(actor, b, emp);
   if (!c.ok) return c;
   const member = memberStore.find((m) => m.email.toLowerCase() === emp.email.toLowerCase());
+  const photo = cleanPhoto(b.photo);
+  if (!photo.ok) return photo;
+  // role dan akses halaman hanya boleh diubah yang punya izin "manage team", dan tidak untuk akun sendiri
+  const changesAccount = !!member && can(actor, "team:manage") && (b.role !== undefined || b.access !== undefined);
+  if (changesAccount && isSelf(actor, member!)) return fail(403, "You can’t change your own role or access. Ask another Owner or Admin.");
+  const newRole = changesAccount && b.role !== undefined ? text(b.role, 30) : member?.role;
+  const access = changesAccount && b.access !== undefined && newRole !== "owner" && newRole !== "admin" ? cleanAccess(b.access, newRole ?? "staff") : ok(undefined);
+  if (!access.ok) return access;
+  if (changesAccount && member && newRole && newRole !== member.role) {
+    const r = changeMember(actor, member.id, { role: newRole });
+    if (!r.ok) return r;
+  }
+  if (changesAccount && member && b.access !== undefined) {
+    if (access.data) member.access = access.data;
+    else delete member.access; // ikut izin peran
+    log(actor.name, `changed the page access of ${member.name || member.email}`, "team");
+  }
+  if (member && photo.data !== undefined) {
+    if (photo.data === null) delete member.photo;
+    else member.photo = photo.data;
+  }
   // karyawan nonaktif = akunnya ikut dinonaktifkan (tidak bisa login); aktif lagi = akun aktif lagi
   if (member && c.data.status !== emp.status) {
     if (isSelf(actor, member)) return fail(403, "You can’t deactivate your own account.");
@@ -637,6 +695,10 @@ export function payEmployees(actor: Actor, b: Record<string, unknown>): Result<{
   const accountId = text(b.accountId, 20);
   if (!accounts.some((a) => a.id === accountId)) return fail(400, "Choose the account the salary is paid from.");
 
+  const proof = cleanProof(b.proof);
+  if (!proof.ok) return proof;
+  const reference = text(b.reference, 60);
+  const note = text(b.note, 200);
   const ids: string[] = b.employeeIds === "all" ? employees.filter((e) => e.status === "active").map((e) => e.id) : Array.isArray(b.employeeIds) ? [...new Set((b.employeeIds as unknown[]).filter((x): x is string => typeof x === "string"))] : [];
   if (ids.length === 0) return fail(400, "Choose who to pay.");
 
@@ -660,7 +722,7 @@ export function payEmployees(actor: Actor, b: Record<string, unknown>): Result<{
   if (todo.length === 0) return fail(409, "Everyone selected is already paid, or has no salary to pay.");
 
   const bucket = (payrollPaid[month] ??= {});
-  for (const { emp, net } of todo) bucket[emp.id] = { date: TODAY, by: actor.name, amount: net, accountId };
+  for (const { emp, net } of todo) bucket[emp.id] = { date: TODAY, by: actor.name, amount: net, accountId, reference, note, ...(proof.data ? { proof: proof.data } : {}) };
   const amount = todo.reduce((s, x) => s + x.net, 0);
   log(actor.name, todo.length === 1 ? `paid ${todo[0]!.emp.name}’s ${monthLabel(month)} salary (${rp(amount)})` : `paid ${todo.length} salaries for ${monthLabel(month)} (${rp(amount)})`, "hr");
   rebuild();
@@ -982,8 +1044,15 @@ const keyOf = (email: string) => email.toLowerCase();
 export function getMe(actor: Actor) {
   const e = employees.find((x) => x.email.toLowerCase() === keyOf(actor.email));
   const saved = userPrefs.get(keyOf(actor.email)) ?? {};
+  const mem = memberStore.find((m) => m.email.toLowerCase() === keyOf(actor.email));
   return {
     name: members.find((m) => m.email.toLowerCase() === keyOf(actor.email))?.name ?? actor.name,
+    email: actor.email,
+    photo: mem?.photo ?? null,
+    roleLabel: roles.find((r) => r.id === actor.role)?.label ?? actor.role,
+    department: e?.department ?? "",
+    employeeId: e?.id ?? "",
+    joined: e?.joined ?? "",
     phone: saved.phone ?? e?.phone ?? "",
     title: saved.title ?? e?.position ?? "",
     language: saved.language,
@@ -1004,6 +1073,12 @@ export function saveProfile(actor: Actor, b: Record<string, unknown>) {
   if (emp) emp.name = name;
   const m = memberStore.find((x) => x.email.toLowerCase() === k);
   if (m) m.name = name;
+  const photo = cleanPhoto(b.photo);
+  if (!photo.ok) return photo;
+  if (m && photo.data !== undefined) {
+    if (photo.data === null) delete m.photo;
+    else m.photo = photo.data;
+  }
   userPrefs.set(k, { ...userPrefs.get(k), phone, title: text(b.title, 80) });
   log(name, "updated their profile", "account");
   rebuild();

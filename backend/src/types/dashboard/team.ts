@@ -10,6 +10,11 @@ export type Member = {
   status: MemberStatus;
   lastActive?: string; // YYYY-MM-DDTHH:mm, kosong bila belum pernah masuk
   invitedOn?: string; // YYYY-MM-DD, hanya untuk status "invited"
+  /** foto profil (data URL gambar kecil), kosong = pakai inisial */
+  photo?: string;
+  /** akses halaman yang ditentukan Owner/Admin untuk akun ini. Kosong = ikut izin peran.
+      Dashboard, Tasks, dan My Salary selalu terbuka (lihat MANDATORY_PERMS). */
+  access?: Permission[];
 };
 
 /** Peran = kelompok/divisi. Nama jabatan tiap karyawan bebas, tetapi peran yang sama mengelompokkan mereka. */

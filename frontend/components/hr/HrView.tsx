@@ -5,34 +5,31 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/dashboard/app-context";
 import { useApi } from "@/lib/client-api";
 import { Empty, Kpi, Pager, SearchBox, Select } from "@/components/purchasing/parts";
+import UiAvatar from "@/components/ui/Avatar";
 import Chip from "@/components/ui/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { MobileActions, MobileChips, MobileField, MobileFields, MobileHead, MobileItem, MobileList } from "@/components/ui/MobileList";
 import { btnGhost, btnPrimary } from "@/components/ui/Modal";
 import Reveal from "@/components/ui/Reveal";
-import EmployeeModal, { type EmployeePayload } from "./EmployeeModal";
-import CredentialsDialog, { type Credentials } from "./CredentialsDialog";
-import PayModal from "./PayModal";
-import ResetPasswordModal from "./ResetPasswordModal";
-import { addDays, annualUsed, attMeta, fmtDate, fmtDay, idr, initials, isWeekend, leaveDays, leaveMeta, leaveTypeLabel, minutesOf, onLeave, payrollOf, tenure } from "./helpers";
+import { addDays, annualUsed, attMeta, fmtDate, fmtDay, idr, isWeekend, leaveDays, leaveMeta, leaveTypeLabel, minutesOf, onLeave, payrollOf, tenure } from "./helpers";
 import LeaveModal, { type LeavePayload } from "./LeaveModal";
 import type { AttStatus, Employee, HrData, LeaveRequest, LeaveStatus } from "./types";
 
-type Tab = "employees" | "attendance" | "leave" | "payroll";
+export type Tab = "employees" | "attendance" | "leave" | "payroll";
 type EmpFilter = "all" | "active" | "on_leave" | "inactive";
 
-function Avatar({ name }: { name: string }) {
-  return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--accent)]/30 text-xs font-black">{initials(name)}</span>;
+function Avatar({ name, photo }: { name: string; photo?: string }) {
+  return <UiAvatar name={name} photo={photo} size={36} />;
 }
 
-export default function HrView({ data }: { data: HrData }) {
+export default function HrView({ data, initialTab }: { data: HrData; initialTab?: Tab }) {
   const { user, can, role, roleInfo } = useApp();
 
   // data berasal dari server; setiap perubahan disimpan lewat API lalu halaman diambil ulang
   const employees: Employee[] = data.employees;
   const leaves: LeaveRequest[] = data.leaves;
   const { send, busy } = useApi();
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab | null>(initialTab ?? null);
 
   const [q, setQ] = useState("");
   const [deptF, setDeptF] = useState("all");
@@ -42,11 +39,6 @@ export default function HrView({ data }: { data: HrData }) {
   const [leaveF, setLeaveF] = useState<"all" | LeaveStatus>("all");
   const [lpage, setLpage] = useState(1);
   const paidMap = data.payrollPaid; // gaji bulan ini yang sudah dibayar, per karyawan (tercatat sebagai Salaries di Finance)
-  const [payFor, setPayFor] = useState<string[] | null>(null); // id karyawan yang sedang akan dibayar
-  const [resetFor, setResetFor] = useState<string | null>(null); // id karyawan yang password-nya diatur ulang
-
-  const [empModal, setEmpModal] = useState<{ id?: string } | null>(null);
-  const [creds, setCreds] = useState<Credentials | null>(null); // akun baru / password baru, tampil sekali
   const [leaveModal, setLeaveModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -154,33 +146,6 @@ export default function HrView({ data }: { data: HrData }) {
   const year = data.today.slice(0, 4);
 
   /* ---------- aksi ---------- */
-  // Karyawan baru = sekaligus akun login (peran dipilih di form). Passwordnya dibuat server dan tampil sekali.
-  async function saveEmployee(p: EmployeePayload) {
-    if (busy) return;
-    const editing = empModal?.id;
-    if (editing) {
-      const res = await send("PATCH", `hr/employees/${editing}`, p);
-      if (!res.ok) return setToast(res.message);
-      setToast(`${p.name} updated`);
-      setEmpModal(null);
-      return;
-    }
-    const res = await send<{ employee: Employee; account: { email: string; password: string } }>("POST", "hr/employees", p);
-    if (!res.ok) return setToast(res.message);
-    setPage(1);
-    setEmpModal(null);
-    setCreds({ name: p.name, email: res.data.account.email, password: res.data.account.password, kind: "created" });
-  }
-
-  async function resetPassword(id: string, password: string) {
-    if (busy) return;
-    const res = await send<{ email: string; password: string }>("POST", `hr/employees/${id}/reset-password`, { password });
-    if (!res.ok) return setToast(res.message);
-    setResetFor(null);
-    setEmpModal(null);
-    setCreds({ name: empOf(id)?.name ?? "employee", email: res.data.email, password: res.data.password, kind: "reset" });
-  }
-
   async function requestLeave(p: LeavePayload) {
     if (busy) return;
     const res = await send("POST", "hr/leaves", p);
@@ -197,14 +162,6 @@ export default function HrView({ data }: { data: HrData }) {
     const res = await send("PATCH", `hr/leaves/${id}`, { status });
     if (!res.ok) return setToast(res.message);
     setToast(`Leave ${status === "approved" ? "approved" : "rejected"} for ${empOf(l?.employeeId ?? "")?.name ?? "employee"}`);
-  }
-
-  async function paySalaries(accountId: string) {
-    if (busy || !payFor) return;
-    const res = await send<{ count: number; amount: number }>("POST", "hr/payroll/pay", { employeeIds: payFor, accountId });
-    if (!res.ok) return setToast(res.message);
-    setPayFor(null);
-    setToast(res.data.count === 1 ? `Salary of ${empOf(payFor[0]!)?.name ?? "employee"} marked as sent (${idr(res.data.amount)})` : `${res.data.count} salaries marked as sent (${idr(res.data.amount)})`);
   }
 
   /* ---------- tanpa akses ---------- */
@@ -229,7 +186,6 @@ export default function HrView({ data }: { data: HrData }) {
 
   const empChips: [EmpFilter, string][] = [["all", "All"], ["active", "Active"], ["on_leave", "On leave"], ["inactive", "Inactive"]];
   const leaveChips: ["all" | LeaveStatus, string][] = [["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]];
-  const editing = empModal?.id ? empOf(empModal.id) : undefined;
   const th = "text-xs font-bold uppercase tracking-wider text-[color:var(--muted)]";
   const chipBtn = (on: boolean) =>
     `flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${on ? "bg-[color:var(--brand)] text-white" : "bg-[color:var(--ink)]/[0.06] text-[color:var(--ink)] hover:bg-[color:var(--accent)]/30"}`;
@@ -252,10 +208,12 @@ export default function HrView({ data }: { data: HrData }) {
                   <Icon name="clock" className="h-4 w-4" />
                   New leave request
                 </button>
-                <button type="button" onClick={() => setEmpModal({})} disabled={!canCreateAccount} title={canCreateAccount ? undefined : "You need permission to manage the team to create accounts"} className={`${btnPrimary} disabled:pointer-events-none disabled:opacity-50`}>
-                  <Icon name="plus" className="h-4 w-4" />
-                  Add employee
-                </button>
+                {canCreateAccount && (
+                  <Link href="/dashboard/hr/employees/new" className={btnPrimary}>
+                    <Icon name="plus" className="h-4 w-4" />
+                    Add employee
+                  </Link>
+                )}
               </>
             )}
             {!canManage && <Chip tone="soft">View only</Chip>}
@@ -320,7 +278,7 @@ export default function HrView({ data }: { data: HrData }) {
                   return (
                     <MobileItem key={e.id}>
                       <div className="flex items-center gap-3">
-                        <Avatar name={e.name} />
+                        <Avatar name={e.name} photo={e.photo} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{e.name}</b>
                           <span className="block truncate text-xs text-[color:var(--muted)]">
@@ -346,9 +304,9 @@ export default function HrView({ data }: { data: HrData }) {
                       </MobileFields>
                       {canManage && (
                         <MobileActions>
-                          <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
+                          <Link href={`/dashboard/hr/employees/${e.id}`} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                             Edit
-                          </button>
+                          </Link>
                         </MobileActions>
                       )}
                     </MobileItem>
@@ -376,7 +334,7 @@ export default function HrView({ data }: { data: HrData }) {
                       <tr key={e.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
-                            <Avatar name={e.name} />
+                            <Avatar name={e.name} photo={e.photo} />
                             <span className="leading-tight">
                               <b className="block">{e.name}</b>
                               <span className="text-xs text-[color:var(--muted)]">{e.position}</span>
@@ -399,9 +357,9 @@ export default function HrView({ data }: { data: HrData }) {
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex justify-end">
                             {canManage && (
-                              <button type="button" onClick={() => setEmpModal({ id: e.id })} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
+                              <Link href={`/dashboard/hr/employees/${e.id}`} className="rounded-full border border-[color:var(--ink)]/15 px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 hover:bg-[color:var(--accent)]/30">
                                 Edit
-                              </button>
+                              </Link>
                             )}
                           </div>
                         </td>
@@ -454,7 +412,7 @@ export default function HrView({ data }: { data: HrData }) {
                   {attRows.map(({ e, rec, state, lv }) => (
                     <MobileItem key={e.id}>
                       <div className="flex items-center gap-3">
-                        <Avatar name={e.name} />
+                        <Avatar name={e.name} photo={e.photo} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{e.name}</b>
                           <span className="block truncate text-xs text-[color:var(--muted)]">{e.department}</span>
@@ -495,7 +453,7 @@ export default function HrView({ data }: { data: HrData }) {
                       <tr key={e.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
-                            <Avatar name={e.name} />
+                            <Avatar name={e.name} photo={e.photo} />
                             <span className="leading-tight">
                               <b className="block">{e.name}</b>
                               <span className="text-xs text-[color:var(--muted)]">{e.department}</span>
@@ -542,7 +500,7 @@ export default function HrView({ data }: { data: HrData }) {
                   return (
                     <MobileItem key={l.id}>
                       <div className="flex items-center gap-3">
-                        <Avatar name={e?.name ?? "?"} />
+                        <Avatar name={e?.name ?? "?"} photo={e?.photo} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{e?.name ?? "Unknown"}</b>
                           <span className="block text-xs text-[color:var(--muted)]">Requested {fmtDate(l.requestedOn)}</span>
@@ -602,7 +560,7 @@ export default function HrView({ data }: { data: HrData }) {
                       <tr key={l.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
-                            <Avatar name={e?.name ?? "?"} />
+                            <Avatar name={e?.name ?? "?"} photo={e?.photo} />
                             <span className="leading-tight">
                               <b className="block">{e?.name ?? "Unknown"}</b>
                               <span className="text-xs text-[color:var(--muted)]">Requested {fmtDate(l.requestedOn)}</span>
@@ -665,10 +623,10 @@ export default function HrView({ data }: { data: HrData }) {
                 {payable.length > 0 && <span className="text-xs font-semibold text-[color:var(--muted)]">{idr(netTotal - paidTotal)} left to pay</span>}
               </div>
               {payable.length > 0 && (
-                <button type="button" onClick={() => setPayFor(payable.map((r) => r.employee.id))} className={btnPrimary}>
+                <Link href="/dashboard/hr/payroll/pay?ids=all" className={btnPrimary}>
                   <Icon name="check" className="h-4 w-4" />
                   Pay all unpaid ({payable.length})
-                </button>
+                </Link>
               )}
             </div>
             <p className="mx-4 mb-4 rounded-xl bg-[color:var(--accent)]/15 px-4 py-2.5 text-xs font-semibold sm:mx-5">Each payment is recorded in Finance as money out (Salaries). Employees see the status of their own salary in My Salary.</p>
@@ -679,7 +637,7 @@ export default function HrView({ data }: { data: HrData }) {
                   return (
                     <MobileItem key={r.employee.id}>
                       <div className="flex items-center gap-3">
-                        <Avatar name={r.employee.name} />
+                        <Avatar name={r.employee.name} photo={r.employee.photo} />
                         <span className="min-w-0 flex-1 leading-tight">
                           <b className="block truncate">{r.employee.name}</b>
                           <span className="block truncate text-xs text-[color:var(--muted)]">{r.employee.position}</span>
@@ -710,9 +668,9 @@ export default function HrView({ data }: { data: HrData }) {
                       </MobileFields>
                       {!entry && r.net > 0 && (
                         <MobileActions>
-                          <button type="button" onClick={() => setPayFor([r.employee.id])} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
+                          <Link href={`/dashboard/hr/payroll/pay?ids=${r.employee.id}`} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
                             Pay
-                          </button>
+                          </Link>
                         </MobileActions>
                       )}
                     </MobileItem>
@@ -743,7 +701,7 @@ export default function HrView({ data }: { data: HrData }) {
                       <tr key={r.employee.id} className="border-t border-[color:var(--ink)]/10 transition-colors duration-200 hover:bg-[color:var(--accent)]/10">
                         <td className="py-3 pl-5 pr-3">
                           <span className="flex items-center gap-3">
-                            <Avatar name={r.employee.name} />
+                            <Avatar name={r.employee.name} photo={r.employee.photo} />
                             <span className="leading-tight">
                               <b className="block">{r.employee.name}</b>
                               <span className="text-xs text-[color:var(--muted)]">{r.employee.position}</span>
@@ -771,9 +729,9 @@ export default function HrView({ data }: { data: HrData }) {
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex justify-end">
                             {!entry && r.net > 0 && (
-                              <button type="button" onClick={() => setPayFor([r.employee.id])} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
+                              <Link href={`/dashboard/hr/payroll/pay?ids=${r.employee.id}`} className="rounded-full bg-[color:var(--brand)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-[color:var(--accent)] hover:text-[color:var(--on-accent)]">
                                 Pay
-                              </button>
+                              </Link>
                             )}
                           </div>
                         </td>
@@ -803,34 +761,6 @@ export default function HrView({ data }: { data: HrData }) {
       )}
 
       {/* modal */}
-      {creds && <CredentialsDialog creds={creds} onClose={() => setCreds(null)} />}
-      {empModal && (!empModal.id || editing) && (
-        <EmployeeModal
-          key={empModal.id ?? "new"}
-          employee={editing}
-          today={data.today}
-          canSalary={canPayroll}
-          roles={Object.entries(roleInfo)
-            .filter(([id]) => id !== "owner" || role === "owner")
-            .map(([id, r]) => ({ id, label: r.label, description: r.description }))}
-          emailDomain={(data.employees.find((x) => x.role === "owner")?.email.split("@")[1] ?? "company.etera").replace(/\.etera$/, "")}
-          canReset={can("team:manage")}
-          onResetPassword={() => editing && setResetFor(editing.id)}
-          onClose={() => setEmpModal(null)}
-          onSubmit={saveEmployee}
-        />
-      )}
-      {resetFor && empOf(resetFor) && <ResetPasswordModal name={empOf(resetFor)!.name} email={empOf(resetFor)!.email} onClose={() => setResetFor(null)} onSubmit={(pw) => resetPassword(resetFor, pw)} />}
-      {payFor && (
-        <PayModal
-          month={data.period.label}
-          people={payFor.map((id) => ({ id, name: empOf(id)?.name ?? id, net: payroll.find((r) => r.employee.id === id)?.net ?? 0 }))}
-          accounts={data.payAccounts}
-          busy={busy}
-          onClose={() => setPayFor(null)}
-          onSubmit={paySalaries}
-        />
-      )}
       {leaveModal && <LeaveModal employees={activeEmps} leaves={leaves} today={data.today} annualQuota={data.annualQuota} onClose={() => setLeaveModal(false)} onSubmit={requestLeave} />}
 
       {/* toast */}

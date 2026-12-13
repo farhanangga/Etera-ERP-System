@@ -14,7 +14,7 @@ import reports from "../data/dashboard/reports";
 import sales from "../data/dashboard/sales";
 import team from "../data/dashboard/team";
 import tasksData from "../data/dashboard/tasks";
-import salary from "../data/dashboard/salary";
+import salary, { salaryDetail } from "../data/dashboard/salary";
 import profile from "../data/dashboard/profile";
 import settings from "../data/dashboard/settings";
 import settingsAbout from "../data/dashboard/settingsAbout";
@@ -72,8 +72,16 @@ const endpoints: Record<string, Builder> = {
   "settings/theme": settingsTheme,
 };
 
+/** Halaman → izin yang dibutuhkan untuk membaca datanya (akses per akun benar-benar ditegakkan di server) */
+const VIEW_PERM: Record<string, Permission> = {
+  inventory: "inventory:view", sales: "sales:view", purchasing: "purchasing:view", finance: "finance:view",
+  hr: "hr:view", reports: "reports:view", team: "team:manage", tasks: "tasks:view", salary: "salary:view",
+};
 for (const [path, data] of Object.entries(endpoints)) {
   router.get(`/${path}`, (_req, res) => {
+    const need = VIEW_PERM[path] ?? (path.startsWith("settings") ? "settings:view" : path === "main" ? "dashboard:view" : undefined);
+    const actor = currentActor();
+    if (need && actor && !act.can(actor, need)) return res.status(403).json({ success: false, message: "You don’t have access to this page." });
     res.json({ success: true, data: typeof data === "function" ? (data as () => unknown)() : data });
   });
 }
@@ -149,6 +157,13 @@ mutation("put", "me/notifications", "settings:view", (a, r) => act.saveNotificat
 mutation("patch", "me/profile", null, (a, r) => act.saveProfile(a, body(r)));
 mutation("put", "me/preferences", null, (a, r) => act.savePreferences(a, body(r)));
 mutation("post", "me/password", null, (a, r) => act.changePassword(a, body(r)));
+router.get("/salary/:month", (req, res) => {
+  const actor = actorOf(req);
+  if (!actor) return res.status(403).json({ success: false, message: "Your account isn’t an active member of this workspace." });
+  const m = String(req.params.month);
+  if (!/^\d{4}-\d{2}$/.test(m)) return res.status(400).json({ success: false, message: "Invalid month." });
+  res.json({ success: true, data: salaryDetail(m) });
+});
 router.get("/me", (req, res) => {
   const actor = actorOf(req);
   if (!actor) return res.status(403).json({ success: false, message: "Your account isn’t an active member of this workspace." });

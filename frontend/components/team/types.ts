@@ -10,6 +10,7 @@ export type Member = {
   status: MemberStatus;
   lastActive?: string; // YYYY-MM-DDTHH:mm, kosong bila belum pernah masuk
   invitedOn?: string; // YYYY-MM-DD, hanya untuk status "invited"
+  photo?: string;
 };
 
 /** Peran = kelompok/divisi. Nama jabatan karyawan bebas, tetapi peran yang sama mengelompokkan mereka. */

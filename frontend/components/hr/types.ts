@@ -16,6 +16,10 @@ export type Employee = {
   allowance: number;
   /** peran akun karyawan ini (dari data tim), hanya untuk ditampilkan */
   role?: string; // tunjangan tetap per bulan (Rp)
+  photo?: string;
+  /** halaman yang boleh dibuka akun ini; kosong untuk Owner/Admin (selalu penuh) */
+  access?: string[];
+  accountStatus?: "active" | "invited" | "suspended";
 };
 
 export type LeaveRequest = {
@@ -49,7 +53,7 @@ export type HrData = {
   workingDays: number; // hari kerja per bulan, untuk potongan cuti tanpa gaji
   socialRate: number; // potongan jaminan sosial (BPJS) karyawan, mis. 0.04
   /** gaji bulan ini yang sudah dibayar: id karyawan -> pembayaran. Yang tidak ada di sini belum dibayar. */
-  payrollPaid: Record<string, { date: string; by: string; amount: number; accountId: string }>;
+  payrollPaid: Record<string, { date: string; by: string; amount: number; accountId: string; reference?: string; note?: string; hasProof?: boolean }>;
   /** rekening/kas sumber pembayaran gaji (dari Finance) */
   payAccounts: { id: string; name: string; type: string }[];
   period: { month: string; label: string }; // bulan gaji, mis. { month: "2026-11", label: "November 2026" }

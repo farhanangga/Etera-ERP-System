@@ -5,7 +5,7 @@ import { TODAY } from "../../store/clock";
 import { PAYROLL_RULES } from "../../store/payroll";
 import { addDays, isWeekend } from "../../store/util";
 import { payrollPaid } from "../../store/payrollState";
-import { accounts, memberStore, permissions, roles } from "../../store";
+import { accounts, effectivePerms, memberStore, roles } from "../../store";
 import { currentActor } from "../../store/context";
 
 /** Cuti yang sedang berlangsung (disetujui) untuk karyawan pada tanggal tertentu */
@@ -64,7 +64,7 @@ const PERIOD = TODAY.slice(0, 7); // bulan gaji = bulan berjalan
 export default function build(): HrData {
   // gaji hanya dikirim ke peran yang punya izin hr:payroll (mis. HR tanpa izin itu tidak menerima angka gaji sama sekali)
   const actor = currentActor();
-  const seesPay = !!actor && (permissions[actor.role]?.includes("hr:payroll") ?? false);
+  const seesPay = !!actor && effectivePerms(actor.email, actor.role).includes("hr:payroll");
   const hide = <T extends { baseSalary: number; allowance: number }>(e: T): T => (seesPay ? e : { ...e, baseSalary: 0, allowance: 0 });
   return {
     today: TODAY,
@@ -75,12 +75,15 @@ export default function build(): HrData {
     socialRate: PAYROLL_RULES.socialRate,
     period: { month: PERIOD, label: `${MONTHS[Number(PERIOD.slice(5)) - 1]} ${PERIOD.slice(0, 4)}` },
     // status gaji bulan ini per karyawan (id karyawan -> pembayaran); karyawan yang belum ada di sini belum dibayar
-    payrollPaid: seesPay ? (payrollPaid[PERIOD] ?? {}) : {},
+    payrollPaid: seesPay ? Object.fromEntries(Object.entries(payrollPaid[PERIOD] ?? {}).map(([id, { proof, ...rest }]) => [id, { ...rest, hasProof: !!proof }])) : {},
     payAccounts: accounts.map((a) => ({ id: a.id, name: a.name, type: a.type })),
     // departemen = peran (divisi) + departemen lama yang masih dipakai karyawan
     departments: [...new Set([...roles.map((r) => r.label), ...employees.map((e) => e.department)])],
     // peran akun tiap karyawan (dari data tim); employees di sini bukan salinan master
-    employees: employees.map((e) => ({ ...hide(e), role: memberStore.find((m) => m.email.toLowerCase() === e.email.toLowerCase())?.role })),
+    employees: employees.map((e) => {
+      const m = memberStore.find((x) => x.email.toLowerCase() === e.email.toLowerCase());
+      return { ...hide(e), role: m?.role, photo: m?.photo, access: m && m.role !== "owner" && m.role !== "admin" ? effectivePerms(m.email, m.role) : undefined, accountStatus: m?.status };
+    }),
     leaves,
     attendance: buildAttendance(),
   };
